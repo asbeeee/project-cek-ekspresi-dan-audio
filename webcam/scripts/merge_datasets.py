@@ -6,15 +6,20 @@ sumbernya, siap dipakai YOLO klasifikasi.
 
 SUMBER YANG TERSEDIA
 --------------------
-    fer2013plus  33500 gambar  48x48 abu-abu   label FER+ (10 anotator)
+    fer2013      35887 gambar  48x48 abu-abu   label asli - DIPAKAI SEKARANG
     expw         37254 gambar  224x224 abu-abu wajah dipotong dari foto liar
     kdef          2936 gambar  224x224 warna   studio, berpose
-    fer2013      35887 gambar  48x48 abu-abu   label asli, 1 anotator
+    fer2013plus  33500 gambar  48x48 abu-abu   label FER+, sudah dibatalkan
 
-Bawaannya fer2013plus + expw + kdef. fer2013 masih terdaftar supaya baseline
-lama bisa dibuat ulang, TAPI jangan dipakai bersama fer2013plus: keduanya
-gambar yang persis sama dengan label berbeda, jadi menggabungnya berarti
-memberi model dua jawaban yang bertabrakan untuk satu wajah. Skrip ini
+Bawaannya fer2013 + expw + kdef.
+
+fer2013plus masih terdaftar supaya percobaan FER+ bisa diulang, tapi labelnya
+sudah DIBATALKAN 22 September 2026 - diukur di test set berlabel pihak ketiga
+ternyata kalah dari label FER2013 asli, alasan lengkapnya di DATASETS.txt A4.
+
+JANGAN memakai fer2013 dan fer2013plus bersamaan: keduanya gambar yang persis
+sama dengan label berbeda (tidak sepakat pada 34.3% gambar), jadi menggabungnya
+berarti memberi model dua jawaban yang bertabrakan untuk satu wajah. Skrip ini
 menolak kombinasi itu.
 
 DUA MASALAH YANG DITANGANI
@@ -25,7 +30,7 @@ DUA MASALAH YANG DITANGANI
    ulang tiap epoch, jadi salinan yang sama tidak dilihat model secara
    identik.
 
-2. Domainnya beda jauh. KDEF 224x224 berwarna dan berpose; FER+ 48x48 abu-abu
+2. Domainnya beda jauh. KDEF 224x224 berwarna dan berpose; FER2013 48x48 abu-abu
    hasil jepretan liar. Kalau warnanya dibiarkan, model bisa ambil jalan
    pintas: "berwarna berarti KDEF, abu-abu berarti yang lain", lalu belajar
    beberapa aturan terpisah alih-alih satu yang umum. Karena itu semuanya
@@ -45,7 +50,7 @@ menyembunyikan pertukaran antar-domain:
 Contoh:
     python webcam/scripts/merge_datasets.py --dry_run
     python webcam/scripts/merge_datasets.py
-    python webcam/scripts/merge_datasets.py --sources fer2013plus,kdef
+    python webcam/scripts/merge_datasets.py --sources fer2013,kdef
     python webcam/scripts/merge_datasets.py --repeat kdef=6 --cap 5000
     python webcam/scripts/merge_datasets.py --train --epochs 20
 """
@@ -123,7 +128,7 @@ def periksa_sumber(nama_sumber):
 def sudah_abu_abu(root, contoh=20):
     """Tebak apakah sumbernya sudah grayscale, dengan mencicipi beberapa berkas.
 
-    Gunanya supaya sumber yang memang sudah abu-abu (FER+, ExpW) bisa disalin
+    Gunanya supaya sumber yang memang sudah abu-abu (FER2013, ExpW) bisa disalin
     apa adanya tanpa dibaca-tulis ulang - jauh lebih cepat untuk puluhan ribu
     berkas. Kalau ada satu saja yang berwarna, seluruh sumbernya diperlakukan
     sebagai berwarna, jadi tebakan yang meleset bikin lambat, bukan bikin salah.

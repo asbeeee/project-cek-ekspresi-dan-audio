@@ -1362,3 +1362,100 @@ REVISI  DATASETS.txt A1 (FER2013 kembali jadi sumber utama), A4 (FERPlus jadi
 
       Keempat figur di results/ dirender ulang dengan model baru.
 
+
+===============================================================================
+24. PEMBERSIHAN SETELAH PINDAH LABEL + DAFTAR TERBUKA YANG BARU
+    (22 September 2026)
+===============================================================================
+
+Menggantikan daftar di bagian 18.
+
+PERBAIKAN  Dokumentasi di dalam skrip yang jadi salah setelah bagian 23.
+
+      merge_datasets.py: docstring-nya masih menulis "Bawaannya fer2013plus +
+      expw + kdef" padahal SUMBER_BAWAAN sudah diganti. Tabel sumbernya juga
+      masih menaruh fer2013plus di baris pertama seolah-olah itu yang utama.
+      Keduanya diperbaiki, plus contoh perintah dan dua kalimat yang masih
+      menyebut FER+ sebagai sumber yang dipakai.
+
+      results_figures.py: docstring-nya masih menyuruh memakai
+      gabungan_ferplus_expw dan --prefix fer_ (prefix yang sudah tidak ada
+      sejak bagian 13). Diperbaiki, dan ditambah catatan kenapa
+      figur_sesi_18sep.png SENGAJA tetap membaca CSV ber-tag fer2013plus:
+      figur itu memotret keadaan 18 September, waktu FER+ memang masih
+      dipakai. Bukan sisa yang terlewat.
+
+DATA YANG MENGANGGUR - keputusan ada di user, tidak dihapus sendiri:
+
+      webcam/datasets/expw_raw/origin.7z.001-008     8 berkas   7738 MB
+        Arsip unduhan ExpW, padahal origin/ sudah diekstrak penuh. INI YANG
+        PALING BESAR - 7.7 GB. Aman dihapus.
+
+      webcam/datasets/combined_noexpw/           42477 berkas    176 MB
+        Artefak ablasi bagian 21. Bisa dibuat ulang dengan satu perintah.
+
+      webcam/datasets/fer2013plus/               33500 berkas     61 MB
+        Sengaja disimpan supaya percobaan FER+ bisa diulang tanpa membangun
+        ulang - lihat DATASETS.txt A4.
+
+      tempCK+ 2/ (dan tempCK+/ yang kosong)        981 berkas      2 MB
+        Cuma berisi salinan kembar CK+48 yang sudah dicek md5. Aman dihapus.
+
+      webcam/datasets/ckplus_raw/ckextended.csv      1 berkas      7 MB
+        Versi CSV CK+ yang tidak dipakai karena tidak punya ID subjek.
+        Disimpan sebagai catatan; kecil.
+
+
+===============================================================================
+25. YANG MASIH TERBUKA (per 22 September 2026)
+===============================================================================
+
+- PERSAMAAN 2.2 BELUM PUNYA ANGKA, DAN BELUM BISA PUNYA. Tabel 3.3 di
+  proposal minta precision/recall/F1 per KOMBINASI emosi, disapu di
+  tau 0.15/0.20/0.25. Masalahnya bukan di kode: TIDAK ADA satu pun dataset di
+  proyek ini yang punya label majemuk. FER2013, ExpW, KDEF, CK+, RAVDESS,
+  CREMA-D, SAVEE, TESS semuanya label tunggal 7 kelas. Jadi tidak ada acuan
+  kebenaran untuk "senang-terkejut", pada tau berapa pun.
+
+  Yang ADA sekarang cuma sebaran keputusannya (TUNGGAL 71.0% akurasi 0.9178,
+  MAJEMUK 9.7% label asli di top-2 0.8798, TIDAK YAKIN 19.3%) dan itu bukan
+  yang diminta Tabel 3.3. Pilihannya: anotasi sendiri sebagian data jadi
+  majemuk, pakai "label asli ada di top-2" sebagai proksi dan katakan begitu
+  terang-terangan, atau ubah lingkup kontribusinya. Ini yang paling mendesak
+  karena Tabel 3.3 adalah kontribusi utama proposal.
+
+- PASANGAN WAJAH-SUARA DI FUSION ITU SINTETIS. pasangkan() menjodohkan sampel
+  visual dan audio yang LABELNYA SAMA, lalu sisi yang lebih sedikit diulang
+  sampai jumlahnya sama (audio 1829 -> 9622, jadi tiap klip dipakai ~5 kali).
+  Akibatnya wajah marah selalu berpasangan dengan suara marah, dan kasus
+  bertentangan - wajah tenang, suara tegang - TIDAK PERNAH muncul di test.
+  Angka fusion 0.8020 karena itu punya optimisme yang terpisah dari soal
+  kebocoran penutur. Harus disebut di laporan.
+
+- RESPONS ROBOT SUDAH DIHAPUS DARI KODE, tapi Tujuan (c), Rumusan Masalah (c),
+  Tabel 3.5, dan frasa "untuk Interaksi Sosial" di judul masih menuntut
+  keluaran gerakan aktuator. Ini keputusan dokumen yang perlu dibicarakan
+  dengan pembimbing, bukan pekerjaan kode. Semua kodenya masih ada di riwayat
+  git kalau diputuskan dihidupkan lagi.
+
+- MODEL AUDIO MANA YANG DIPAKAI DI SISTEM AKHIR belum diputuskan. Saran di
+  bagian 16: pakai best_audio_cnn.pt (dilatih semua data), laporkan 0.4778 /
+  0.4387 sebagai perkiraan jujur untuk penutur asing. Kalau pindah ke
+  best_audio_cnn_spk.pt, ALPHA harus ikut jadi 0.60 (bagian 19).
+
+- KEPUTUSAN LABEL BELUM TERTUTUP RAPAT. FER2013 menang telak di CK+ (+11.1
+  poin) tapi KALAH tipis di KDEF (0.9444 lawan 0.9524). Buktinya bertumpu
+  berat pada satu test set 927 gambar. Kalau nanti ada domain uji bersih
+  lain, layak dicek ulang.
+
+- KELAS DISGUST MASIH YANG PALING LEMAH: F1 0.3430 di test gabungan, recall
+  cuma 0.2773. Lebih baik daripada 0.3287 di susunan FER+, tapi tetap jauh di
+  bawah kelas lain. Penyebabnya campuran: FER2013 cuma punya 436 gambar
+  disgust, dan tambahan dari ExpW justru sumber yang labelnya paling berisik.
+
+- results/*fusion_a0.60* dan sebagian besar results/metrics_face_gabungan_*,
+  *_lama_*, *_abl_* adalah catatan konfigurasi LAMA. Isinya tidak salah untuk
+  perbandingan masing-masing, tapi jangan dipakai mewakili sistem sekarang.
+  Angka sistem sekarang ada di metrics_face_baru_*, metrics_fusion_dep_a0.50,
+  dan metrics_audio_test.
+
