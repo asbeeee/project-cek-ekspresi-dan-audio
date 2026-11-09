@@ -1459,3 +1459,70 @@ DATA YANG MENGANGGUR - keputusan ada di user, tidak dihapus sendiri:
   Angka sistem sekarang ada di metrics_face_baru_*, metrics_fusion_dep_a0.50,
   dan metrics_audio_test.
 
+
+===============================================================================
+26. KONEKSI LAN KE ROBOT AiNex DIBENAHI, IP ROBOT JADI 192.168.50.10
+    (9 November 2026)
+===============================================================================
+
+MASALAH  Robot tidak bisa di-SSH lewat kabel LAN, padahal "ping 192.168.50.2"
+      berhasil.
+
+      Penyebabnya dua:
+
+      a) 192.168.50.2 itu IP ADAPTOR ETHERNET LAPTOP SENDIRI, bukan robot.
+         Ping-nya dibalas laptop sendiri - kelihatan dari TTL=128 (Windows);
+         Linux di robot membalas TTL=64. Sapuan 192.168.50.1-254 tidak
+         menemukan perangkat lain sama sekali.
+
+      b) Port Ethernet robot diset DHCP, sementara laptop tidak membagikan IP.
+         Robot menunggu sekitar 40 detik, gagal, lalu mereset port-nya - dan
+         reset itu memutus sesi SSH (gejalanya: tidak bisa mengetik, lalu
+         putus). Robot hanya terjangkau lewat IPv6 link-local
+         fe80::da3a:ddff:fe80:b70f (MAC D8:3A:DD:80:B7:0F, prefix Raspberry
+         Pi), dan itu pun hilang sekitar 1 detik di tiap siklus.
+
+PERBAIKAN  IP statis di robot, lewat NetworkManager (dijalankan di robot):
+
+          sudo nmcli con add type ethernet ifname eth0 con-name lan-static \
+              ipv4.method manual ipv4.addresses 192.168.50.10/24 \
+              ipv6.method link-local connection.autoconnect-priority 100
+          sudo nmcli con up lan-static
+
+      Setelahnya 192.168.50.10 membalas 111 dari 111 ping selama 90 detik
+      (TTL=64), port SSH terbuka. Profil tersimpan dan seharusnya aktif lagi
+      setelah reboot - ini BELUM diuji.
+
+      Susunan sekarang:
+          laptop  Ethernet  192.168.50.2/24   (manual, jangan diubah)
+          robot   eth0      192.168.50.10/24  (profil 'lan-static')
+          SSH     ubuntu@192.168.50.10
+
+      Kalau suatu saat .10 tidak menjawab, masuk lewat IPv6 link-local:
+          ssh ubuntu@fe80::da3a:ddff:fe80:b70f%17
+      (%17 = index adaptor Ethernet di laptop ini; cek dengan ipconfig.)
+      Untuk mengembalikan ke DHCP: sudo nmcli con delete lan-static
+
+KAMERA ROBOT  Sudah dilayani web_video_server di port 8080, tidak perlu
+      menjalankan apa-apa di robot. Daftar topik ada di
+      http://192.168.50.10:8080/ - yang dipakai /camera/image_raw (ada juga
+      /camera/image_rect_color).
+
+      Diuji dengan NetworkCamera milik fusion_webcam.py sendiri: mode stream,
+      640x480, stabil sekitar 11 fps selama 15 detik. Gambar sudah tegak,
+      tidak perlu --rotate. Sekali sempat terputus (WinError 10054) dan
+      tersambung ulang sendiri.
+
+      Perintah:
+          python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --no_speech
+      Tanpa --no_speech: kamera robot + mikrofon laptop (fusion penuh).
+      Wajah jauh dari robot tidak terdeteksi? Tambah --min_face 50.
+
+UBAH  fusion_webcam.py - contoh URL kamera di docstring (baris 17) dan di
+      epilog --help (baris 638) diganti dari 192.168.50.2 ke 192.168.50.10.
+      Tidak ada perubahan logika.
+
+BELUM  README.md baris 166 masih memakai 192.168.50.2, dan baris 168 masih
+      menyebut --wave_url yang sudah dihapus di bagian 19. Salinan
+      "fusion_webcam - Copy.py" juga masih memakai IP lama.
+

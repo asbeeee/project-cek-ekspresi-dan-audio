@@ -14,7 +14,7 @@ Cara pakai
        python fusion_webcam.py
 
 2) Kamera robot AiNex Hiwonder lewat kabel LAN, tanpa audio:
-       python fusion_webcam.py --camera_url "http://192.168.50.2:8080/stream?topic=/camera/image_raw&type=ros_compressed" --no_speech
+       python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --no_speech
 
    Di PowerShell URL WAJIB diapit tanda kutip ganda, karena ada karakter '&'.
 
@@ -635,7 +635,7 @@ def parse_args(argv=None):
         epilog=(
             "Contoh kamera robot AiNex lewat LAN:\n"
             "  python fusion_webcam.py "
-            "--camera_url \"http://192.168.50.2:8080/stream?topic=/camera/image_raw&type=ros_compressed\" "
+            "--camera_url \"http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed\" "
             "--no_speech\n"
         ),
     )
