@@ -246,7 +246,9 @@ def main():
             files += sorted(pp.glob('*.csv'))
         else:
             files += [Path(x) for x in sorted(glob.glob(p))]
-    files = [f for f in files if not f.name.endswith('_kejadian.csv')]
+    # _kejadian.csv: kejadian sesi; _kirim.csv: log pengiriman ke aplikasi HP
+    # (fusion_webcam.py --web_url). Keduanya bukan log per frame.
+    files = [f for f in files if not f.name.endswith(('_kejadian.csv', '_kirim.csv'))]
     sessions = [s for s in (load_session(f) for f in files) if s]
     if not sessions:
         raise SystemExit('Tidak ada log yang bisa dibaca.')

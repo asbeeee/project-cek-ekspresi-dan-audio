@@ -22,12 +22,20 @@ Cara pakai
        ... --rotate 180
        ... --rotate 90
 
-4) Tampilkan hasil di aplikasi HP proyek pendamping (app-mobile), dan catat
-   hasil live ke CSV untuk data laporan:
-       ... --web_url http://localhost:3001 --web_room demo-ta --log
+4) Tampilkan hasil di aplikasi HP proyek pendamping (app-mobile):
+       ... --web_url http://localhost:3001 --web_room demo-ta
 
    Backend app-mobile harus sudah jalan (npm.cmd run server). Detailnya di
    mobile_app.py dan README bagian "Aplikasi HP".
+
+5) Sesi pengujian real-time (pencatat pengujian/session_logger.py, lihat
+   pengujian/PANDUAN_PENGUJIAN.md):
+       ... --peserta P01 --sesi S1 --jarak 0.5 --cahaya terang --lux 620
+       ... --peserta P01 --sesi S6 --jarak 1.0 --cahaya terang --mode visual
+
+   Pencatat menyala dengan --log atau otomatis kalau --peserta diisi. Log masuk
+   ke log_pengujian/. Selama mencatat, tombol 0-7 dan h/j/k/l mengisi label
+   benar, m menandai kejadian, dan a/z/t/g dikunci.
 
 Kontrol
 -------
@@ -107,7 +115,15 @@ import torch
 from ultralytics import YOLO
 
 from common import EMOTIONS, EMOTIONS_ID, SR, DURATION, N_MFCC, load_audio_cnn
-from mobile_app import LiveLogger, MobileAppClient, default_log_path, to_app_payload
+from mobile_app import MobileAppClient, to_app_payload
+
+# Pencatat pengujian real-time ada di pengujian/session_logger.py (dipakai juga
+# oleh pengujian/analyze_session.py). Folder itu ditambahkan di BELAKANG
+# sys.path supaya 'common' tetap common.py di root, bukan pengujian/common.py.
+# Akibatnya session_logger memakai cadangan definisinya sendiri untuk
+# NAMES_ID/decide - aman, karena jenis keputusan selalu dioper dari sini.
+sys.path.append(str(Path(__file__).resolve().parent / "pengujian"))
+from session_logger import SessionLogger, add_logger_args  # noqa: E402
 
 # Impor audio dibuat opsional supaya --no_speech tetap jalan
 # di mesin yang tidak punya sounddevice / librosa / mikrofon.
@@ -715,9 +731,14 @@ def parse_args(argv=None):
                        default=os.environ.get('MODEL_API_KEY', ''), metavar='KEY',
                        help="Hanya kalau backend memakai MODEL_API_KEY "
                             "(default: diambil dari variabel lingkungan MODEL_API_KEY).")
-    g_app.add_argument('--log', nargs='?', const='auto', default=None, metavar='CSV',
-                       help="Catat tiap frame ke CSV. Tanpa nilai: results/live/live_<waktu>.csv. "
-                            "Kalau --web_url dipakai, log pengiriman ikut ditulis ke *_kirim.csv.")
+    g_app.add_argument('--log', action='store_true',
+                       help="Nyalakan pencatat pengujian (pengujian/session_logger.py). "
+                            "Otomatis menyala kalau --peserta diisi. Kalau --web_url dipakai, "
+                            "log pengiriman ikut ditulis ke *_kirim.csv.")
+
+    # --log-dir --no-log --peserta --sesi --jarak --cahaya --lux --bising --snr --mode --catatan
+    add_logger_args(p)
+    p.set_defaults(log_dir=str(BASE_DIR / "log_pengujian"))
 
     args = p.parse_args(argv)
 
@@ -735,7 +756,13 @@ def main(argv=None):
     global ALPHA, TAU, TAU_CONF, DEVICE, GRAYSCALE_INPUT
 
     args = parse_args(argv)
-    ALPHA = 1.0 if args.no_speech else args.alpha
+    if args.no_speech:
+        if args.mode == 'audio':
+            print("ERROR: --mode audio butuh mikrofon, tidak bisa digabung dengan --no_speech.")
+            return 1
+        args.mode = 'visual'           # supaya _meta.json mencatat mode yang sebenarnya
+    # --mode visual -> alpha 1, --mode audio -> alpha 0, fusi -> --alpha
+    ALPHA = SessionLogger.mode_alpha(args.mode, args.alpha)
     if args.grayscale is not None:
         GRAYSCALE_INPUT = args.grayscale
     TAU = args.tau
@@ -785,33 +812,33 @@ def main(argv=None):
     else:
         source_label = "webcam lokal #%d" % args.camera
 
-    logger = None
-    if args.log:
-        log_path = default_log_path() if args.log == 'auto' else Path(args.log)
-        logger = LiveLogger(log_path, meta={
+    session = None
+    if (args.log or args.peserta != 'P00') and not args.no_log:
+        session = SessionLogger.from_args(args, alpha=ALPHA, tau=TAU, tau_conf=TAU_CONF, extra_meta={
+            'program': 'fusion_webcam.py',
             'sumber': args.camera_url or "webcam %d" % args.camera,
             'visual_model': args.visual_model,
             'audio_model': None if args.no_speech else args.audio_model,
-            'no_speech': args.no_speech, 'alpha_awal': ALPHA, 'tau_awal': TAU,
-            'tau_conf': TAU_CONF, 'grayscale': GRAYSCALE_INPUT, 'device': DEVICE,
+            'no_speech': args.no_speech, 'grayscale': GRAYSCALE_INPUT, 'device': DEVICE,
             'min_face': args.min_face, 'rotate': args.rotate, 'flip': args.flip,
             'web_url': args.web_url, 'web_room': args.web_room if args.web_url else None,
         })
-        print("[log] Mencatat ke %s" % logger.path)
 
     app = None
     if args.web_url:
+        send_log = None
+        if session is not None:
+            base = Path(session.path)
+            send_log = base.with_name(base.stem + "_kirim.csv")
         try:
-            app = MobileAppClient(
-                args.web_url, room_id=args.web_room, api_key=args.web_api_key,
-                send_log=(logger.path.with_name(logger.path.stem + "_kirim.csv")
-                          if logger else None))
+            app = MobileAppClient(args.web_url, room_id=args.web_room,
+                                  api_key=args.web_api_key, send_log=send_log)
         except ValueError as e:
             print("ERROR: %s" % e)
             worker.stop()
             cap.release()
-            if logger:
-                logger.close()
+            if session is not None:
+                session.close()
             return 1
         app.start()
         print("[app] Mengirim hasil ke %s room '%s'." % (app.url, app.room_id))
@@ -823,11 +850,23 @@ def main(argv=None):
     last_frame_id = -1
     streaming = hasattr(cap, 'read_with_id')
 
+    locked_warned = [False]
+
     def handle_key(key):
         """Tangani tombol. Kembalikan False kalau diminta keluar."""
         global ALPHA, TAU
+        # Tombol pencatat: 0-7 dan h/j/k/l (label benar), m (tandai kejadian).
+        if session is not None and session.handle_key(key):
+            return True
         if key == ord('q'):
             return False
+        # Satu sesi pengujian harus satu konfigurasi (PANDUAN_PENGUJIAN bagian B).
+        if session is not None and key in (ord('a'), ord('z'), ord('t'), ord('g')):
+            if not locked_warned[0]:
+                print("[log] alpha/tau dikunci selama pencatatan; ubah lewat argumen "
+                      "untuk sesi berikutnya.")
+                locked_warned[0] = True
+            return True
         elif key == ord('a') and not args.no_speech:
             ALPHA = min(1.0, ALPHA + 0.05)
         elif key == ord('z') and not args.no_speech:
@@ -860,6 +899,8 @@ def main(argv=None):
 
             if not ret or frame is None:
                 empty_reads += 1
+                if empty_reads == 1 and session is not None:
+                    session.event('putus', 'tidak ada frame dari sumber gambar')
                 # Kamera jaringan boleh kosong sesaat saat menyambung ulang.
                 if args.camera_url and empty_reads < 250:
                     if not handle_key(cv2.waitKey(20) & 0xFF):
@@ -867,13 +908,17 @@ def main(argv=None):
                     continue
                 print("Sumber gambar berhenti mengirim frame.")
                 break
+            if empty_reads and session is not None:
+                session.event('tersambung', 'frame kembali setelah %d percobaan kosong' % empty_reads)
             empty_reads = 0
 
+            # Latensi di log pengujian dihitung dari titik ini sampai hasil tampil.
+            t_recv = session.now() if session is not None else 0.0
             frame = transform_frame(frame, args.flip, args.rotate, args.width)
-            t_proc = time.perf_counter()
 
             face_box = detect_largest_face(face_detector, frame, args.min_face)
 
+            visual_updated = False
             if face_box is not None:
                 face_img = crop_face(frame, face_box)
                 if face_img.size > 0:
@@ -882,36 +927,40 @@ def main(argv=None):
                         face_img = cv2.cvtColor(abu, cv2.COLOR_GRAY2BGR)
                     results = visual_model.predict(face_img, imgsz=args.imgsz, verbose=False)
                     last_p_visual = results[0].probs.data.cpu().numpy()
+                    visual_updated = True
             p_visual = last_p_visual
 
             p_audio = worker.p_audio
 
             p_final = decision_level_fusion(p_visual, p_audio, ALPHA)
             result = compound_emotion_decision(p_final, TAU, TAU_CONF)
-            proses_ms = (time.perf_counter() - t_proc) * 1000.0
 
             now = time.time()
             fps = 0.9 * fps + 0.1 * (1.0 / max(now - prev_t, 1e-6))
             prev_t = now
 
-            payload = to_app_payload(result, face_box is not None)
             if app is not None:
-                app.submit(payload)
-            if logger is not None:
-                logger.log(result, face_box is not None, p_visual, p_audio, p_final,
-                           ALPHA, TAU, proses_ms, fps, payload['status'])
+                app.submit(to_app_payload(result, face_box is not None))
 
             label_src = source_label
             if app is not None:
                 label_src += "  |  " + app.status_text()
-            if logger is not None:
-                label_src += "  |  log"
 
             frame = draw_overlay(frame, p_visual, p_audio, p_final,
                                  result, ALPHA, TAU, fps, worker.audio_level, face_box,
                                  speech_on=not args.no_speech,
                                  source_label=label_src)
+            if session is not None:
+                frame = session.draw_hud(frame)
             cv2.imshow('Multimodal Emotion Fusion (Realtime)', frame)
+
+            # Dicatat SETELAH imshow supaya latensi mencakup penampilan hasil.
+            if session is not None:
+                session.log(t_recv, face_box, p_visual, p_audio, p_final, result, fps,
+                            alpha=ALPHA, tau=TAU, tau_conf=TAU_CONF,
+                            visual_updated=visual_updated,
+                            audio_source='' if args.no_speech else 'mikrofon laptop',
+                            audio_level=None if args.no_speech else worker.audio_level)
 
             if not handle_key(cv2.waitKey(1) & 0xFF):
                 break
@@ -924,9 +973,8 @@ def main(argv=None):
         if app is not None:
             app.close()
             print(app.summary())
-        if logger is not None:
-            logger.close()
-            print("[log] %d baris tersimpan di %s" % (logger.rows, logger.path))
+        if session is not None:
+            session.close()
         print("Selesai.")
 
     return 0

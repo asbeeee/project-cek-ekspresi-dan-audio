@@ -1,7 +1,8 @@
 """
-mobile_app.py - kirim hasil emosi ke aplikasi HP dan catat hasil live ke CSV
-============================================================================
-Dipakai oleh fusion_webcam.py lewat --web_url dan --log.
+mobile_app.py - kirim hasil emosi ke aplikasi HP proyek pendamping
+==================================================================
+Dipakai oleh fusion_webcam.py lewat --web_url. Pencatatan per frame untuk
+pengujian ada di pengujian/session_logger.py, bukan di sini.
 
 Aplikasi HP-nya milik proyek pendamping (Robot-Asistive-Socially-Sign-Language,
 folder app-mobile). Backend-nya (Node, port 3001) sudah menyediakan:
@@ -36,9 +37,6 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from common import EMOTIONS
-
-BASE_DIR = Path(__file__).resolve().parent
-LIVE_DIR = BASE_DIR / "results" / "live"
 
 # normalizeEmotion di app-mobile menolak 'detected' dengan confidence di bawah
 # ini. Kebetulan sama dengan TAU_CONF bawaan fusion_webcam.py, tapi TAU_CONF
@@ -82,10 +80,6 @@ def _payload_key(payload):
     return payload["status"], tuple(payload.get("emotions", ()))
 
 
-def default_log_path():
-    return LIVE_DIR / ("live_%s.csv" % datetime.now().strftime("%Y%m%d_%H%M%S"))
-
-
 # ===================================================================
 # PENGIRIM KE BACKEND APLIKASI
 # ===================================================================
@@ -105,6 +99,13 @@ class MobileAppClient:
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError("--web_url harus URL http/https backend aplikasi, "
                              "contoh http://localhost:3001")
+        # Di Windows, 'localhost' dicoba lewat IPv6 (::1) dulu, sedangkan backend
+        # app-mobile hanya mendengar IPv4 (0.0.0.0). Tiap request jadi menunggu
+        # ~2 detik sebelum jatuh ke IPv4 - diukur 14 Nov 2026: ~2000 ms lewat
+        # localhost, 1-15 ms lewat 127.0.0.1. Jadi localhost diganti langsung.
+        if parsed.hostname == "localhost":
+            parsed = parsed._replace(netloc=parsed.netloc.replace("localhost", "127.0.0.1", 1))
+            url = parsed.geturl()
         self.url = url.rstrip("/")
         self.room_id = (room_id or "").strip() or "demo-ta"
         self.api_key = api_key or ""
@@ -260,66 +261,3 @@ class MobileAppClient:
             self._record(payload, code, rtt_ms, err)
         if self._send_file is not None:
             self._send_file.close()
-
-
-# ===================================================================
-# PENCATAT HASIL LIVE
-# ===================================================================
-class LiveLogger:
-    """Satu baris CSV per frame yang diproses, plus berkas .json berisi
-    konfigurasi run (model, alpha, tau, sumber kamera) supaya angkanya bisa
-    dilacak lagi saat menulis laporan.
-
-    Kolom:
-      waktu, t_detik     jam dinding dan detik sejak mulai
-      wajah              1 kalau wajah terdeteksi di frame ini
-      label, tipe        keputusan Persamaan 2.2 (TUNGGAL/MAJEMUK/TIDAK YAKIN)
-      kelas1,p1,kelas2,p2,gap   dua kelas teratas hasil fusion
-      status_app         status yang dikirim ke aplikasi HP
-      alpha, tau         nilai saat itu (bisa diubah dengan tombol a/z/t/g)
-      proses_ms          deteksi wajah + YOLO + fusion untuk frame ini
-      fps                FPS loop saat itu
-      vis_*, aud_*, fus_*   probabilitas tiap kelas per modalitas
-    """
-
-    def __init__(self, path, meta=None):
-        self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._file = self.path.open("w", newline="", encoding="utf-8")
-        self._csv = csv.writer(self._file)
-        self._csv.writerow(
-            ["waktu", "t_detik", "wajah", "label", "tipe",
-             "kelas1", "p1", "kelas2", "p2", "gap", "status_app",
-             "alpha", "tau", "proses_ms", "fps"]
-            + ["vis_" + e for e in EMOTIONS]
-            + ["aud_" + e for e in EMOTIONS]
-            + ["fus_" + e for e in EMOTIONS])
-        self._t0 = time.monotonic()
-        self.rows = 0
-        if meta is not None:
-            meta = dict(meta, mulai=datetime.now().isoformat(timespec="seconds"))
-            with self.path.with_suffix(".json").open("w", encoding="utf-8") as f:
-                json.dump(meta, f, indent=2, ensure_ascii=False, default=str)
-
-    def log(self, result, face_found, p_visual, p_audio, p_final,
-            alpha, tau, proses_ms, fps, app_status):
-        f4 = lambda v: "%.4f" % float(v)
-        self._csv.writerow(
-            [datetime.now().isoformat(timespec="milliseconds"),
-             "%.3f" % (time.monotonic() - self._t0),
-             1 if face_found else 0,
-             result['label_id'], result['type'],
-             EMOTIONS[int(result['c1'])], f4(result['p1']),
-             EMOTIONS[int(result['c2'])], f4(result['p2']),
-             f4(result['gap']), app_status,
-             "%.2f" % alpha, "%.2f" % tau, "%.1f" % proses_ms, "%.1f" % fps]
-            + [f4(v) for v in p_visual]
-            + [f4(v) for v in p_audio]
-            + [f4(v) for v in p_final])
-        self.rows += 1
-        if self.rows % 30 == 0:
-            self._file.flush()
-
-    def close(self):
-        if not self._file.closed:
-            self._file.close()

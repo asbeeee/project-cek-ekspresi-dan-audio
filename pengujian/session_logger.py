@@ -85,7 +85,7 @@ class SessionLogger:
 
     def __init__(self, log_dir='log_pengujian', peserta='P00', sesi='S0', jarak=None, cahaya='', lux=None,
                  bising='', snr=None, mode='fusi', catatan='', alpha=0.5, tau=0.20, tau_conf=0.40,
-                 enabled=True, flush_every=30):
+                 enabled=True, flush_every=30, extra_meta=None):
         self.enabled = enabled
         self.alpha, self.tau, self.tau_conf = alpha, tau, tau_conf
         self.truth, self.segment, self.t_change = '', 0, time.perf_counter()
@@ -101,6 +101,10 @@ class SessionLogger:
         self.meta = dict(peserta=peserta, sesi=sesi, jarak_m=jarak, cahaya=cahaya, lux=lux, bising=bising,
                          snr_db=snr, mode=mode, catatan=catatan, alpha=alpha, tau=tau, tau_conf=tau_conf,
                          mulai=datetime.now().isoformat(timespec='seconds'), berkas=os.path.basename(self.path))
+        # Info tambahan dari program pemanggil (model, sumber kamera, dsb.) supaya
+        # tiap sesi bisa dilacak konfigurasinya saat menulis laporan.
+        if extra_meta:
+            self.meta.update(extra_meta)
         Path(str(base) + '_meta.json').write_text(json.dumps(self.meta, indent=2, ensure_ascii=False), encoding='utf-8')
         self.f = open(self.path, 'w', newline='', encoding='utf-8')
         self.w = csv.writer(self.f)
@@ -113,10 +117,10 @@ class SessionLogger:
         print(f'[log] mencatat ke {self.path}')
 
     @classmethod
-    def from_args(cls, args, alpha, tau, tau_conf):
+    def from_args(cls, args, alpha, tau, tau_conf, extra_meta=None):
         return cls(log_dir=args.log_dir, peserta=args.peserta, sesi=args.sesi, jarak=args.jarak, cahaya=args.cahaya,
                    lux=args.lux, bising=args.bising, snr=args.snr, mode=args.mode, catatan=args.catatan,
-                   alpha=alpha, tau=tau, tau_conf=tau_conf, enabled=not args.no_log)
+                   alpha=alpha, tau=tau, tau_conf=tau_conf, enabled=not args.no_log, extra_meta=extra_meta)
 
     @staticmethod
     def mode_alpha(mode, default):

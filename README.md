@@ -189,7 +189,7 @@ label dan keyakinan, bukan video.
    pastikan room-nya `demo-ta`.
 3. Jalankan fusion dengan `--web_url`:
    ```powershell
-   python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --web_url http://localhost:3001 --web_room demo-ta --log
+   python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --web_url http://localhost:3001 --web_room demo-ta
    ```
 
 Pemetaan hasil ke aplikasi (`mobile_app.to_app_payload`):
@@ -212,20 +212,36 @@ pendamping** di room yang sama - keduanya akan bergantian menimpa panel wajah
 di HP. Program isyarat tetap boleh jalan tanpa `--emotion`; pesan isyaratnya
 masuk lewat jalur lain (`/api/sign-result`) dan tidak bertabrakan.
 
-### Mencatat hasil live (`--log`)
+`localhost` di `--web_url` otomatis diganti `127.0.0.1`. Di Windows,
+`localhost` dicoba lewat IPv6 dulu sementara backend hanya mendengar IPv4,
+sehingga tiap kiriman tertunda sekitar 2 detik.
 
-`--log` menulis satu baris per frame ke `results/live/live_<waktu>.csv`
-(atau path yang diberikan: `--log results/live/uji_cahaya_redup.csv`):
-waktu, wajah terdeteksi, label dan tipe keputusan, dua kelas teratas, status
-yang dikirim ke HP, alpha/tau saat itu, waktu proses per frame, FPS, dan
-probabilitas tiap kelas untuk visual, audio, dan fusion.
+## Sesi pengujian real-time (pencatat)
 
-Bersamanya ditulis:
-- `live_<waktu>.json` - konfigurasi run (model, alpha, tau, sumber kamera)
-- `live_<waktu>_kirim.csv` - hanya kalau `--web_url` dipakai: tiap
-  pengiriman ke aplikasi dengan status HTTP dan waktu bolak-balik (ms)
+`fusion_webcam.py` memakai pencatat `pengujian/session_logger.py`, dan
+hasilnya dibaca `pengujian/analyze_session.py`. Panduan lengkap:
+`pengujian/PANDUAN_PENGUJIAN.md`.
 
-Ringkasan jumlah terkirim/gagal dan rata-rata bolak-balik dicetak saat keluar.
+```powershell
+python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --peserta P01 --sesi S1 --jarak 0.5 --cahaya terang --lux 620
+```
+
+- Pencatat menyala dengan `--log`, atau otomatis kalau `--peserta` diisi.
+  Demo biasa tanpa keduanya tidak menulis log.
+- Log masuk ke `log_pengujian/` (ubah dengan `--log-dir`): `<waktu>_<peserta>_<sesi>.csv`
+  per frame, `_meta.json` (kondisi + model + sumber kamera), `_kejadian.csv`
+  (tanda operator, kamera putus/tersambung), dan `_kirim.csv` kalau
+  `--web_url` dipakai (status HTTP dan waktu bolak-balik tiap kiriman).
+- `--mode visual` mengunci alpha 1, `--mode audio` alpha 0. `--no_speech`
+  otomatis dicatat sebagai mode visual.
+- Tombol operator: `1`-`7` label benar, `h`/`j`/`k`/`l` emosi majemuk,
+  `0` kosongkan, `m` tandai kejadian. `a`/`z`/`t`/`g` dikunci selama
+  mencatat - satu sesi satu konfigurasi.
+
+Analisis:
+```powershell
+python pengujian\analyze_session.py log_pengujian --out hasil_realtime
+```
 
 ## Respons robot: DIHAPUS
 

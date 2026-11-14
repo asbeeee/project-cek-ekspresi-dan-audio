@@ -78,7 +78,16 @@ Isi folder hasil:
 
 ## B. Pemasangan pencatat di server
 
-Contoh berikut memakai nama variabel dari `fusion_realtime.py`. Bagian yang sama di `laptop_server.py` diubah dengan cara serupa.
+**Sudah terpasang di `fusion_webcam.py` (14 November 2026)** - tidak perlu dipasang manual lagi. Pencatat menyala dengan `--log` atau otomatis bila `--peserta` diisi, log masuk ke `log_pengujian/` di root repo, tombol `a`/`z`/`t`/`g` dikunci selama mencatat, dan kejadian kamera putus/tersambung tercatat otomatis. Contoh satu sesi:
+
+```
+python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --peserta P01 --sesi S1 --jarak 0.5 --cahaya terang --lux 620
+python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --peserta P01 --sesi S6 --jarak 1.0 --cahaya terang --mode visual
+```
+
+Bila `--web_url` dipakai, log pengiriman ke aplikasi HP ditulis sebagai `_kirim.csv`; `analyze_session.py` melewatinya.
+
+Contoh di bawah ini adalah catatan pemasangan aslinya, memakai nama variabel dari `fusion_realtime.py` (nama lama).
 
 ```python
 import argparse

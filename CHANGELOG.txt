@@ -1582,4 +1582,64 @@ BELUM DIUJI
       - Dengan backend app-mobile yang sebenarnya dan HP sungguhan (yang
         dipakai di atas hanya validatornya).
       - Dengan kamera robot - robot sedang mati/tercabut saat pengujian.
+      (Keduanya sudah diuji di bagian 28, kecuali HP sungguhan.)
+
+
+===============================================================================
+28. PENCATAT PENGUJIAN DIPASANG, --log LAMA DIBUANG, DUA CSV DIPULIHKAN
+    (14 November 2026)
+===============================================================================
+
+BARU DI GIT  pengujian/ - eval_offline.py, session_logger.py,
+      analyze_session.py, common.py, PANDUAN_PENGUJIAN.md, dan
+      Lembar_Pengujian_Hasbi.docx. Semua ini yang menghasilkan angka BAB V,
+      tapi belum pernah di-commit sama sekali.
+
+UBAH  fusion_webcam.py - pencatat pengujian/session_logger.py dipasang,
+      sesuai PANDUAN bagian B (yang ditulis untuk nama skrip lama
+      fusion_realtime.py / laptop_server.py, dan belum pernah dipasang):
+      - opsi --peserta --sesi --jarak --cahaya --lux --bising --snr --mode
+        --catatan --log-dir --no-log, plus --log
+      - pencatat menyala dengan --log atau otomatis kalau --peserta diisi,
+        supaya sesi uji tidak lupa tercatat dan demo biasa tidak menulis log
+      - --mode visual -> alpha 1, audio -> alpha 0; --no_speech dicatat
+        sebagai mode visual, --mode audio + --no_speech ditolak
+      - a/z/t/g dikunci selama mencatat (PANDUAN: satu sesi satu konfigurasi)
+      - kejadian putus/tersambung kamera tercatat otomatis
+      - _meta.json ikut mencatat model, sumber kamera, device, web_url
+        (session_logger.py diberi parameter extra_meta)
+      - latensi diukur dari frame diterima sampai setelah imshow
+
+HAPUS  --log versi bagian 27 (LiveLogger di mobile_app.py). Isinya tumpang
+      tindih dengan session_logger.py, dan tidak punya label benar, jadi
+      tidak bisa dipakai analyze_session.py. Sisa log-nya di results/live/
+      tidak dihapus.
+
+PERBAIKAN  mobile_app.py - 'localhost' di --web_url diganti 127.0.0.1.
+      Di Windows, localhost dicoba lewat IPv6 dulu, sementara backend
+      app-mobile hanya mendengar IPv4. Diukur ke backend asli: ~2000 ms per
+      kiriman lewat localhost, 1-15 ms lewat 127.0.0.1. Run nyata sebelumnya
+      (kamera robot, ~4 menit) rata-rata bolak-balik 1519 ms dan cuma 94
+      kiriman - panel di HP tertinggal ~1.5 detik dari wajah.
+
+PERBAIKAN  analyze_session.py - _kirim.csv dilewati seperti _kejadian.csv.
+      Tanpa ini, folder log yang berisi _kirim.csv langsung error KeyError.
+
+DIPULIHKAN  results/metrics_face_test.csv dan confusion_face_test.csv.
+      Keduanya tertimpa (belum di-commit) oleh run results_calculation.py
+      tanpa --tag: nama berkasnya jadi face_test, sama dengan berkas lama
+      dari test FER2013. Isi yang menimpa identik byte-per-byte dengan
+      metrics/confusion_face_baru_all_test.csv, jadi tidak ada yang hilang.
+      Sekarang kembali ke versi commit: FER2013 test, 3591 gambar,
+      accuracy 0.6811.
+
+PENGUJIAN (14 November 2026, kamera robot + backend app-mobile asli)
+      18 detik, tombol operator disimulasikan, --peserta P99 --sesi T1 tanpa
+      --log: pencatat menyala sendiri, 395 frame, label benar terbagi dua
+      segmen (happy, happy+surprise), tombol 'a' ditolak dan alpha tetap
+      0.50, tanda 'm' masuk _kejadian.csv, 73 kiriman ke app rata-rata
+      7.2 ms, 0 gagal. analyze_session.py membaca log itu dan menghasilkan
+      semua tabel. Latensi rata-rata 14 ms (target 300 ms); FPS 22 (target
+      30) - dibatasi laju stream kamera robot, bukan pemrosesan.
+      Angka akurasinya tidak bermakna: tidak ada peserta yang memperagakan.
 
