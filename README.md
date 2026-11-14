@@ -160,19 +160,72 @@ Webcam laptop + mikrofon:
 python fusion_webcam.py
 ```
 
-Kamera robot AiNex lewat LAN, tanpa audio, dengan respons lambaian:
-```bash
-python fusion_webcam.py \
-  --camera_url "http://192.168.50.2:8080/stream?topic=/camera/image_raw&type=ros_compressed" \
-  --no_speech \
-  --wave_url http://192.168.50.2:5000/wave
+Kamera robot AiNex lewat LAN, tanpa audio (IP robot 192.168.50.10, laptop
+192.168.50.2 - lihat CHANGELOG bagian 26):
+```powershell
+python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --no_speech
 ```
 
-Tanpa `--wave_url`, sistem cetak `[ROBOT] WAVE!` ke konsol (dry-run).
-Cooldown lambaian default 60 detik, ubah dengan `--wave_cooldown DETIK`.
+Hapus `--no_speech` untuk fusion penuh: kamera robot + mikrofon laptop.
 
-Catatan: selama respons lambaian dimatikan, `--wave_url` dan `--wave_token`
-tetap diterima tapi tidak berpengaruh - tidak ada request yang dikirim.
+## Aplikasi HP (app-mobile proyek pendamping)
+
+Hasil emosi bisa tampil di aplikasi HP milik proyek pendamping
+([Robot-Asistive-Socially-Sign-Language](https://github.com/Rizuki25/Robot-Asistive-Socially-Sign-Language),
+folder `app-mobile`). HP menampilkannya sebagai wajah robot beranimasi di
+halaman *Bahasa Isyarat → Suara* dan *Mode Percakapan*. Yang dikirim hanya
+label dan keyakinan, bukan video.
+
+1. Di repo pendamping, jalankan backend dan frontend (dua terminal):
+   ```powershell
+   cd <repo pendamping>\app-mobile
+   npm.cmd run server
+   ```
+   ```powershell
+   cd <repo pendamping>\app-mobile
+   npm.cmd run dev
+   ```
+2. Buka app di HP (URL network Vite, atau tunnel - lihat README app-mobile),
+   pastikan room-nya `demo-ta`.
+3. Jalankan fusion dengan `--web_url`:
+   ```powershell
+   python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --web_url http://localhost:3001 --web_room demo-ta --log
+   ```
+
+Pemetaan hasil ke aplikasi (`mobile_app.to_app_payload`):
+
+| Keputusan di layar        | Dikirim ke HP                                  |
+|---------------------------|------------------------------------------------|
+| wajah tidak terdeteksi    | `no_face`                                      |
+| TIDAK YAKIN               | `uncertain` + keyakinan                        |
+| TUNGGAL                   | `detected`, 1 emosi, keyakinan = p1 fusion     |
+| MAJEMUK                   | `detected`, 2 emosi, keyakinan = p1 fusion     |
+| keluar (`q`)              | `paused`, panel di HP langsung kosong          |
+
+Label sama dikirim ulang tiap 0.5 detik (HP menganggap basi setelah 4 detik),
+label berubah langsung dikirim. Status pengiriman tampil di overlay baris
+sumber (`app:demo-ta ok` / `GAGAL`). Kalau backend memakai `MODEL_API_KEY`,
+set variabel yang sama di PowerShell ini atau pakai `--web_api_key`.
+
+**Jangan jalankan bersamaan dengan `--emotion` milik program isyarat
+pendamping** di room yang sama - keduanya akan bergantian menimpa panel wajah
+di HP. Program isyarat tetap boleh jalan tanpa `--emotion`; pesan isyaratnya
+masuk lewat jalur lain (`/api/sign-result`) dan tidak bertabrakan.
+
+### Mencatat hasil live (`--log`)
+
+`--log` menulis satu baris per frame ke `results/live/live_<waktu>.csv`
+(atau path yang diberikan: `--log results/live/uji_cahaya_redup.csv`):
+waktu, wajah terdeteksi, label dan tipe keputusan, dua kelas teratas, status
+yang dikirim ke HP, alpha/tau saat itu, waktu proses per frame, FPS, dan
+probabilitas tiap kelas untuk visual, audio, dan fusion.
+
+Bersamanya ditulis:
+- `live_<waktu>.json` - konfigurasi run (model, alpha, tau, sumber kamera)
+- `live_<waktu>_kirim.csv` - hanya kalau `--web_url` dipakai: tiap
+  pengiriman ke aplikasi dengan status HTTP dan waktu bolak-balik (ms)
+
+Ringkasan jumlah terkirim/gagal dan rata-rata bolak-balik dicetak saat keluar.
 
 ## Respons robot: DIHAPUS
 

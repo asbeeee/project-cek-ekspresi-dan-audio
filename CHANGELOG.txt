@@ -1525,4 +1525,61 @@ UBAH  fusion_webcam.py - contoh URL kamera di docstring (baris 17) dan di
 BELUM  README.md baris 166 masih memakai 192.168.50.2, dan baris 168 masih
       menyebut --wave_url yang sudah dihapus di bagian 19. Salinan
       "fusion_webcam - Copy.py" juga masih memakai IP lama.
+      (README sudah dibetulkan di bagian 27.)
+
+
+===============================================================================
+27. HASIL EMOSI DIKIRIM KE APLIKASI HP + PENCATATAN HASIL LIVE
+    (14 November 2026)
+===============================================================================
+
+Proyek pendamping (github.com/Rizuki25/Robot-Asistive-Socially-Sign-Language)
+punya aplikasi HP (app-mobile) dengan backend Node di port 3001 yang SUDAH
+menyediakan POST /api/emotion-result dan panel wajah robot di HP. Selama ini
+yang mengisinya cuma program isyarat mereka (--emotion): visual saja, tanpa
+audio, dan memakai model lama merged_baseline. fusion_webcam.py belum bisa
+mengirim ke sana.
+
+Repo pendamping juga memuat salinan fusion_webcam.py di Emotion/. Bedanya
+dengan versi di sini cuma IP lama dan opsi --face_mesh (kerangka MediaPipe
+untuk tampilan); tidak ada yang diambil.
+
+BARU  mobile_app.py
+      - to_app_payload(): keputusan Persamaan 2.2 -> payload aplikasi.
+        Tabel pemetaannya di README bagian "Aplikasi HP". Wajah tidak
+        terdeteksi dikirim 'no_face' walaupun audio jalan, karena panelnya
+        panel wajah dan p_visual saat itu cuma sisa frame lama. Keputusan di
+        bawah 0.40 selalu jadi 'uncertain' - backend menolak 'detected' di
+        bawah itu, dan TAU_CONF bisa diturunkan lewat --tau_conf.
+      - MobileAppClient: kirim di thread sendiri, menyimpan satu hasil
+        terbaru saja (tidak menumpuk kalau backend lambat), label sama
+        diulang tiap 0.5 detik, kirim 'paused' saat keluar.
+      - LiveLogger: CSV per frame + .json konfigurasi run.
+
+UBAH  fusion_webcam.py - opsi baru --web_url, --web_room (default demo-ta),
+      --web_api_key (default dari MODEL_API_KEY), --log [CSV]. Status
+      pengiriman ikut tampil di baris sumber overlay. Tanpa opsi baru,
+      perilakunya sama seperti sebelumnya.
+
+UBAH  README.md - bagian "Menjalankan" dibetulkan (IP 192.168.50.10,
+      --wave_url dibuang), bagian baru "Aplikasi HP" dan "Mencatat hasil live".
+
+PENGUJIAN (14 November 2026)
+      - Validasi asli aplikasi (app-mobile/shared/emotion.js, normalizeEmotion)
+        dijalankan di server Node kecil. 6000 hasil acak dari
+        compound_emotion_decision - semua tipe, tau_conf 0.40 dan 0.25,
+        10% tanpa wajah - dipetakan dan dikirim: 1302 terkirim (sisanya
+        sengaja tertimpa hasil yang lebih baru), 0 ditolak.
+      - API key salah -> pesan 401 jelas, overlay 'GAGAL'. API key benar ->
+        terkirim. Backend mati -> pesan "backend sudah jalan?", tidak crash.
+      - Run nyata 25 detik dengan webcam laptop (robot sedang tidak
+        tersambung, adaptor Ethernet laptop 'Disconnected'): 751 baris log,
+        51 kiriman (~2 per detik), 0 ditolak, 'paused' terkirim saat keluar.
+        Tidak ada wajah di depan kamera selama run itu, jadi jalur 'detected'
+        hanya teruji lewat 6000 hasil acak di atas.
+
+BELUM DIUJI
+      - Dengan backend app-mobile yang sebenarnya dan HP sungguhan (yang
+        dipakai di atas hanya validatornya).
+      - Dengan kamera robot - robot sedang mati/tercabut saat pengujian.
 

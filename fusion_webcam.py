@@ -22,6 +22,13 @@ Cara pakai
        ... --rotate 180
        ... --rotate 90
 
+4) Tampilkan hasil di aplikasi HP proyek pendamping (app-mobile), dan catat
+   hasil live ke CSV untuk data laporan:
+       ... --web_url http://localhost:3001 --web_room demo-ta --log
+
+   Backend app-mobile harus sudah jalan (npm.cmd run server). Detailnya di
+   mobile_app.py dan README bagian "Aplikasi HP".
+
 Kontrol
 -------
     q = keluar | a/z = alpha +/- | t/g = tau +/-
@@ -85,6 +92,7 @@ PERUBAHAN v3
 """
 
 import argparse
+import os
 import socket
 import sys
 import threading
@@ -99,6 +107,7 @@ import torch
 from ultralytics import YOLO
 
 from common import EMOTIONS, EMOTIONS_ID, SR, DURATION, N_MFCC, load_audio_cnn
+from mobile_app import LiveLogger, MobileAppClient, default_log_path, to_app_payload
 
 # Impor audio dibuat opsional supaya --no_speech tetap jalan
 # di mesin yang tidak punya sounddevice / librosa / mikrofon.
@@ -696,6 +705,20 @@ def parse_args(argv=None):
                             "(default: auto).")
     g_mdl.add_argument('--imgsz', type=int, default=224, help="Ukuran input YOLO (default: 224).")
 
+    g_app = p.add_argument_group("Aplikasi HP dan pencatatan")
+    g_app.add_argument('--web_url', '--web-url', dest='web_url', default=None, metavar='URL',
+                       help="Backend app-mobile, contoh http://localhost:3001. "
+                            "Hasil emosi dikirim ke /api/emotion-result.")
+    g_app.add_argument('--web_room', '--web-room', dest='web_room', default='demo-ta',
+                       metavar='ROOM', help="Room tujuan, samakan dengan di HP (default: demo-ta).")
+    g_app.add_argument('--web_api_key', '--web-api-key', dest='web_api_key',
+                       default=os.environ.get('MODEL_API_KEY', ''), metavar='KEY',
+                       help="Hanya kalau backend memakai MODEL_API_KEY "
+                            "(default: diambil dari variabel lingkungan MODEL_API_KEY).")
+    g_app.add_argument('--log', nargs='?', const='auto', default=None, metavar='CSV',
+                       help="Catat tiap frame ke CSV. Tanpa nilai: results/live/live_<waktu>.csv. "
+                            "Kalau --web_url dipakai, log pengiriman ikut ditulis ke *_kirim.csv.")
+
     args = p.parse_args(argv)
 
     # Kamera robot tidak dicermin; webcam laptop dicermin, sama seperti versi lama.
@@ -762,6 +785,37 @@ def main(argv=None):
     else:
         source_label = "webcam lokal #%d" % args.camera
 
+    logger = None
+    if args.log:
+        log_path = default_log_path() if args.log == 'auto' else Path(args.log)
+        logger = LiveLogger(log_path, meta={
+            'sumber': args.camera_url or "webcam %d" % args.camera,
+            'visual_model': args.visual_model,
+            'audio_model': None if args.no_speech else args.audio_model,
+            'no_speech': args.no_speech, 'alpha_awal': ALPHA, 'tau_awal': TAU,
+            'tau_conf': TAU_CONF, 'grayscale': GRAYSCALE_INPUT, 'device': DEVICE,
+            'min_face': args.min_face, 'rotate': args.rotate, 'flip': args.flip,
+            'web_url': args.web_url, 'web_room': args.web_room if args.web_url else None,
+        })
+        print("[log] Mencatat ke %s" % logger.path)
+
+    app = None
+    if args.web_url:
+        try:
+            app = MobileAppClient(
+                args.web_url, room_id=args.web_room, api_key=args.web_api_key,
+                send_log=(logger.path.with_name(logger.path.stem + "_kirim.csv")
+                          if logger else None))
+        except ValueError as e:
+            print("ERROR: %s" % e)
+            worker.stop()
+            cap.release()
+            if logger:
+                logger.close()
+            return 1
+        app.start()
+        print("[app] Mengirim hasil ke %s room '%s'." % (app.url, app.room_id))
+
     prev_t = time.time()
     fps = 0.0
     last_p_visual = np.ones(len(EMOTIONS)) / len(EMOTIONS)
@@ -816,6 +870,7 @@ def main(argv=None):
             empty_reads = 0
 
             frame = transform_frame(frame, args.flip, args.rotate, args.width)
+            t_proc = time.perf_counter()
 
             face_box = detect_largest_face(face_detector, frame, args.min_face)
 
@@ -833,15 +888,29 @@ def main(argv=None):
 
             p_final = decision_level_fusion(p_visual, p_audio, ALPHA)
             result = compound_emotion_decision(p_final, TAU, TAU_CONF)
+            proses_ms = (time.perf_counter() - t_proc) * 1000.0
 
             now = time.time()
             fps = 0.9 * fps + 0.1 * (1.0 / max(now - prev_t, 1e-6))
             prev_t = now
 
+            payload = to_app_payload(result, face_box is not None)
+            if app is not None:
+                app.submit(payload)
+            if logger is not None:
+                logger.log(result, face_box is not None, p_visual, p_audio, p_final,
+                           ALPHA, TAU, proses_ms, fps, payload['status'])
+
+            label_src = source_label
+            if app is not None:
+                label_src += "  |  " + app.status_text()
+            if logger is not None:
+                label_src += "  |  log"
+
             frame = draw_overlay(frame, p_visual, p_audio, p_final,
                                  result, ALPHA, TAU, fps, worker.audio_level, face_box,
                                  speech_on=not args.no_speech,
-                                 source_label=source_label)
+                                 source_label=label_src)
             cv2.imshow('Multimodal Emotion Fusion (Realtime)', frame)
 
             if not handle_key(cv2.waitKey(1) & 0xFF):
@@ -852,6 +921,12 @@ def main(argv=None):
         worker.stop()
         cap.release()
         cv2.destroyAllWindows()
+        if app is not None:
+            app.close()
+            print(app.summary())
+        if logger is not None:
+            logger.close()
+            print("[log] %d baris tersimpan di %s" % (logger.rows, logger.path))
         print("Selesai.")
 
     return 0
