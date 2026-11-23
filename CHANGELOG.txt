@@ -1643,3 +1643,99 @@ PENGUJIAN (14 November 2026, kamera robot + backend app-mobile asli)
       30) - dibatasi laju stream kamera robot, bukan pemrosesan.
       Angka akurasinya tidak bermakna: tidak ada peserta yang memperagakan.
 
+===============================================================================
+29. GERAKAN KEPALA ROBOT PER EMOSI + TABEL UJI PER SUBJEK (SESI S9)
+    (22 November 2026)
+===============================================================================
+
+Dua permintaan pembimbing: (1) hasil tiap orang yang benar-benar diuji per
+emosi, bukan hanya angka gabungan; (2) robot bergerak untuk tiap ekspresi,
+satu gerakan per emosi, Netral tidak.
+
+BARU  robot/ainex_emotion_gesture/ - node ROS di robot (port 8093).
+      scripts/emotion_gesture_node.py + config/gestures.yaml. Hanya kepala:
+      Senang angguk cepat 2x, Sedih menunduk pelan, Terkejut mendongak cepat,
+      Takut menunduk lalu gemetar, Marah geleng (tanpa pan: dua hentakan),
+      Jijik memalingkan wajah (tanpa pan: mendongak pelan). Pola keamanan
+      sama dengan response_node.py milik Fazhri: token wajib, dry-run bawaan,
+      live hanya setelah perangkat_sudah_dicek: true, sibuk ditolak (tidak
+      diantre), jeda antar gerakan, ID duplikat diabaikan, berhenti total
+      setelah error. Config ditolak bila gerakan keluar rentang tilt
+      0.20-0.40, terlalu cepat, atau tidak kembali ke tengah.
+      Node Fazhri (8091/8092) tidak diubah.
+
+BARU  robot_gesture.py - pengirim di laptop. Emosi teratas fusi yang
+      bertahan 1.5 detik (wajah terdeteksi, bukan TIDAK YAKIN, keyakinan
+      >= 0.5, bukan Netral) dikirim sekali. Emosi yang sama baru dikirim lagi
+      setelah hilang 1 detik. Koneksi gagal: jeda 30 detik. Setiap kiriman
+      dicatat di _kejadian.csv (gerak_kirim / gerak_selesai).
+
+UBAH  fusion_webcam.py - opsi --gesture_url, --gesture_token (bawaan dari
+      AINEX_RESPONSE_TOKEN), --gesture_hold, --gesture_min_conf. Status robot
+      tampil di overlay; gesture_url ikut di _meta.json.
+
+UBAH  pengujian/tabel_common.py - sesi S9 (terang, 1.0 m, tenang, 7 emosi
+      x 3, robot bergerak). jalankan menanyakan URL node gerakan dan token;
+      token diteruskan lewat variabel lingkungan, tidak tercetak.
+
+BARU  pengujian/tabel_subjek.py - tabel emosi x subjek (benar/percobaan)
+      dan tabel respons robot per subjek (sesuai, gerakan salah, diam, waktu
+      sampai gerak), plus rincian tiap percobaan. hitung_lama membuat tabel
+      per subjek dari log S1-S5 yang sudah ada. Aturan benar per percobaan
+      sama dengan analyze_session.py (dicek: jumlah percobaan dan benar
+      sama persis untuk kelima log S1-S5).
+
+BARU  robot/README_GERAK.md (salin ke robot, dry-run, kalibrasi arah
+      menunduk dan pan, live, sesi S9), robot/tests/ (25 tes dengan ROS
+      tiruan dan node dry-run lokal, termasuk satu sesi S9 tiruan sampai
+      tabelnya).
+
+BELUM DICEK DI ROBOT  arah tilt (menunduk = angka kecil?), topic dan
+      rentang pan, dan tampilan fisik tiap gerakan.
+
+===============================================================================
+30. GERAKAN LENGAN, ARAH SERVO DICEK, ATURAN STABIL, WAKTU RESPONS ROBOT
+    (23 November 2026)
+===============================================================================
+
+Gerakan di bagian 29 hanya kepala dan anggukannya nyaris tidak terlihat.
+Gerakan ditambah lengan, arah servo dicek langsung di robot, dan sesi S9
+dijalankan untuk P01-P04.
+
+UBAH  config/gestures.yaml - rentang tilt -0.15..0.55 (tengah 0.30, arah -1
+      sudah dicek). Gerakan 'pose' memakai servo lengan 13-16, 19, 20 lewat
+      MotionManager: Sedih menunduk dalam + tangan kanan maju, Terkejut dua
+      tangan melebar ke depan, Takut dua tangan di depan dada lalu gemetar,
+      Marah tangan kanan ke depan lalu menyapu ke samping, Jijik kepala
+      tersentak naik + lengan mundur lalu menunduk. Senang tetap angguk.
+      Dari cek_arah.py: siku hanya menekuk ke belakang dan servo 17/18 tidak
+      menjawab, jadi keduanya tidak dipakai.
+
+UBAH  emotion_gesture_node.py - jenis gerakan 'pose' (kepala + lengan).
+      Servo kaki ditolak, rentang dan kecepatan tiap servo dibatasi, gerakan
+      wajib kembali ke posisi_awal, 'skala' untuk uji setengah jalan.
+      Jawaban HTTP memuat duration_s.
+
+BARU  scripts/cek_lengan.py, cek_arah.py, atur_pose.py (cek dan atur servo
+      lengan), robot/coba_7_emosi.py (kirim 7 emosi tanpa kamera).
+
+UBAH  robot_gesture.py - emosi harus bertahan 1.5 detik berturut-turut
+      (kedipan ke emosi lain < 0.3 detik tidak memutus hitungan) dan muncul
+      di >= 70% frame. Lama gerakan dari robot (dur=) ikut dicatat.
+
+UBAH  pengujian/tabel_subjek.py - tabel ketiga: waktu dari ekspresi
+      terdeteksi sampai perintah dikirim dan sampai robot bergerak.
+
+UBAH  robot/tests - 31 tes, termasuk salah baca 0.5 detik yang tidak boleh
+      menggerakkan robot.
+
+CATATAN  gestures.yaml, robot_gesture.py, tabel_subjek.py, dan
+      test_robot_gesture.py sempat tersimpan versi lama di laptop; diganti
+      versi terbaru pada 23 Nov malam, semua tes lulus. Salin ulang
+      gestures.yaml ke robot bila belum.
+
+Hasil S9 (4 peserta, 61 percobaan): akurasi 52,5%, respons robot sesuai
+29,5%, 1 gerakan salah, terdeteksi -> robot bergerak rata-rata 1,57 detik.
+Robot sering diam karena keyakinan gabungan jarang mencapai 0.5 saat
+mikrofon senyap (model suara menebak takut).
+

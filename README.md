@@ -176,6 +176,8 @@ folder `app-mobile`). HP menampilkannya sebagai wajah robot beranimasi di
 halaman *Bahasa Isyarat → Suara* dan *Mode Percakapan*. Yang dikirim hanya
 label dan keyakinan, bukan video.
 
+**Cara cepat:** `python web_fusion.py` menyalakan backend, tampilan, dan fusion sekaligus (webcam laptop; `--robot` untuk kamera robot), mencetak alamat untuk HP, lalu mematikan backend dan tampilan saat fusion ditutup. Langkah manualnya:
+
 1. Di repo pendamping, jalankan backend dan frontend (dua terminal):
    ```powershell
    cd <repo pendamping>\app-mobile

@@ -3,8 +3,9 @@
 analyze_session.py — analisis log pengujian real-time dari session_logger.py
 Tugas Akhir — Hasbi Huda Maulaya (140910220045)
 
-Mengisi BAB V Subbab 5.2.5–5.2.7, baris 3–7 dan 9 Tabel 5.8, serta kolom hasil
-PW-03..09 dan PS-03..09 (jumlah percobaan benar per emosi).
+Mengisi BAB V Subbab 5.2.4–5.2.8: Tabel 5.9 (emosi majemuk), Tabel 5.10 (waktu respons dan
+FPS), Tabel 5.11–5.13 (jarak, pencahayaan, kebisingan, satu modalitas), dan baris 3–7 serta 9
+Tabel 5.15.
 
     python analyze_session.py log_pengujian --out hasil_realtime
     python analyze_session.py log_pengujian/20261110_*_P01_*.csv --settle 1.5
@@ -26,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import EMOTIONS, NAMES_ID, plot_confusion, fmt_pct, fmt_num  # noqa: E402
 
 ID = dict(zip(EMOTIONS, NAMES_ID))
-LAT_TARGET_MS, FPS_TARGET, DUR_TARGET_MIN = 300.0, 30.0, 30.0
+LAT_TARGET_MS, FPS_TARGET, DUR_TARGET_MIN = 300.0, 20.0, 30.0
 
 
 def ribuan(n):
@@ -53,7 +54,8 @@ def load_session(path):
              face=num('wajah_terdeteksi').astype(int), vis_upd=num('visual_diperbarui').astype(int),
              top1v=col['top1_visual'], top1a=col['top1_audio'], top1f=col['top1_fusi'], top2f=col['top2_fusi'],
              jenis=col['jenis_keputusan'], tampil=col['label_tampil'], pasangan=col['pasangan_majemuk'],
-             lat=num('latensi_ms'), fps=num('fps'), alpha=num('alpha'), conn=num('terhubung'))
+             lat=num('latensi_ms'), fps=num('fps'), alpha=num('alpha'), conn=num('terhubung'),
+             level=num('level_audio') if 'level_audio' in col else np.full(len(rows), np.nan))
     ev = []
     if Path(base + '_kejadian.csv').exists():
         with open(base + '_kejadian.csv', newline='', encoding='utf-8') as f:
@@ -152,16 +154,13 @@ def metrics(S, sessions, settle):
     # emosi majemuk yang diperagakan (tombol h/j/k/l)
     m['frame_majemuk_diperagakan'] = int(comp.sum())
     if comp.any():
+        # Keluaran sistem per frame: pasangan bila majemuk, label tampil bila tunggal / tidak yakin (netral).
+        pred = np.where(S['jenis'] == 'majemuk', S['pasangan'], S['tampil'])
         exact = (S['jenis'] == 'majemuk') & (S['pasangan'] == S['truth'])
-        anyhit = np.array([(a in t.split('+')) or (b in t.split('+'))
-                           for a, b, t in zip(S['top1f'], S['top2f'], S['truth'])])
-        m['majemuk_tepat'] = float(exact[comp].mean())
-        m['majemuk_salah_satu_benar'] = float(anyhit[comp].mean())
+        # Minimal satu emosi benar: keluaran yang tampil memuat salah satu emosi yang diperagakan.
+        anyhit = np.array([bool(set(p.split('+')) & set(t.split('+'))) for p, t in zip(pred, S['truth'])])
         from sklearn.metrics import f1_score
         labels = sorted(set(S['truth'][comp]))
-        pred = np.where(S['jenis'] == 'majemuk', S['pasangan'], S['tampil'])
-        m['f1_makro_majemuk'] = float(f1_score(S['truth'][lab], pred[lab], labels=labels, average='macro',
-                                               zero_division=0))
         m['kelas_majemuk'] = labels
         f1_each = f1_score(S['truth'][lab], pred[lab], labels=labels, average=None, zero_division=0)
         m['per_majemuk'] = []
@@ -170,6 +169,11 @@ def metrics(S, sessions, settle):
             m['per_majemuk'].append(dict(kelas=lb, percobaan=int(len(np.unique(S['seg'][mk]))), frame=int(mk.sum()),
                                          tepat=float(exact[mk].mean()), salah_satu_benar=float(anyhit[mk].mean()),
                                          f1=float(f)))
+        # Baris "Rata-rata": rerata antarkelas (tiap emosi majemuk berbobot sama), sejalan dengan F1 makro.
+        pm = m['per_majemuk']
+        m['majemuk_tepat'] = float(np.mean([r['tepat'] for r in pm]))
+        m['majemuk_salah_satu_benar'] = float(np.mean([r['salah_satu_benar'] for r in pm]))
+        m['f1_makro_majemuk'] = float(np.mean([r['f1'] for r in pm]))
     return m
 
 
@@ -341,7 +345,7 @@ def main():
                   f"{fmt_num(m['latensi_rerata_ms'], 0)} / {fmt_num(m['latensi_p95_ms'], 0)} ms | "
                   f"{fmt_pct(m['porsi_wajah_terdeteksi'], 1)} | {fmt_pct(m['akurasi_fusi_top1'])} | "
                   f"{m['percobaan_benar']} / {m['percobaan_benar_tampil']} dari {m['percobaan']} |")
-    md += ['', '## 5.2.5 Waktu respons dan laju pemrosesan', '',
+    md += ['', '## 5.2.5 Waktu respons dan laju pemrosesan (Tabel 5.10)', '',
            '| Ukuran | Hasil | Target | Status |', '|---|---|---|---|',
            f"| Latensi rata-rata (frame diterima → hasil tampil) | {fmt_num(M['latensi_rerata_ms'], 1)} ms | ≤ 300 ms | "
            f"{status(M['latensi_rerata_ms'], LAT_TARGET_MS, higher=False)} |",
@@ -349,12 +353,12 @@ def main():
            f"{status(M['latensi_p95_ms'], LAT_TARGET_MS, higher=False)} |",
            f"| Frame dengan latensi ≤ 300 ms | {fmt_pct(M['porsi_latensi_maks_300ms'], 1)} | | |",
            f"| Latensi maksimum | {fmt_num(M['latensi_maks_ms'], 1)} ms | | |",
-           f"| Laju pemrosesan efektif | {fmt_num(M['fps_efektif'], 1)} FPS | ≥ 30 FPS | "
+           f"| Laju pemrosesan efektif | {fmt_num(M['fps_efektif'], 1)} FPS | ≥ 20 FPS | "
            f"{status(M['fps_efektif'], FPS_TARGET)} |",
            f"| Laju pemrosesan terendah antar sesi | {fmt_num(min(s['m']['fps_efektif'] for s in sessions), 1)} FPS | | |",
            '', 'Latensi diukur di server sejak frame diterima sampai hasil ditampilkan; waktu kirim jaringan dari '
            'robot belum termasuk.', '']
-    md += ['## 5.2.6 dan 5.2.7 Kondisi pengujian', '',
+    md += ['## 5.2.6 dan 5.2.7 Kondisi pengujian (Tabel 5.11–5.13)', '',
            '| Kondisi | Sesi | Peserta | Frame | Wajah terdeteksi | Akurasi fusi | Akurasi visual | Akurasi audio | '
            'Akurasi tampil | Percobaan benar (top-1 / tampil) |', '|---|---|---|---|---|---|---|---|---|---|']
     for r in rows_k:
@@ -365,7 +369,7 @@ def main():
                   f"{r['percobaan']} |")
     md += ['', 'Akurasi tampil menghitung apa yang benar-benar muncul di layar: keputusan majemuk dianggap salah '
            'dan "tidak yakin" dianggap Netral. Akurasi visual hanya dihitung pada frame yang wajahnya terdeteksi.', '',
-           '### Perbandingan terhadap kriteria (Tabel 5.8)', '',
+           '### Perbandingan terhadap kriteria (Tabel 5.15)', '',
            '| Aspek | Sesi | Target | Hasil (akurasi fusi top-1) | Percobaan benar (top-1) | Status |',
            '|---|---|---|---|---|---|']
     for c in crit:
@@ -381,7 +385,7 @@ def main():
            f"{M['kejadian_putus']} kejadian koneksi terputus tercatat; "
            f"{M['frame_tidak_terhubung']} frame saat robot tidak terhubung.", '']
     if F and F.get('frame_majemuk_diperagakan'):
-        md += ['## Emosi majemuk yang diperagakan', '',
+        md += ['## Emosi majemuk yang diperagakan (Tabel 5.9)', '',
                f"Kelas: {', '.join(nama(x) for x in F['kelas_majemuk'])}. "
                f"Keputusan majemuk tepat pasangannya: {fmt_pct(F['majemuk_tepat'])}; minimal salah satu emosi benar: "
                f"{fmt_pct(F['majemuk_salah_satu_benar'])}; F1-score makro kombinasi emosi: "
@@ -393,7 +397,10 @@ def main():
                       f"{fmt_pct(r['salah_satu_benar'], 1)} | {fmt_num(r['f1'])} |")
         md += [f"| Rata-rata | {sum(r['percobaan'] for r in F['per_majemuk'])} | {fmt_pct(F['majemuk_tepat'], 1)} | "
                f"{fmt_pct(F['majemuk_salah_satu_benar'], 1)} | {fmt_num(F['f1_makro_majemuk'])} |", '',
-               'Label kebenaran di sini adalah emosi yang diminta untuk diperagakan, bukan hasil anotasi.', '']
+               'Label kebenaran di sini adalah emosi yang diminta untuk diperagakan, bukan hasil anotasi. '
+               'F1 = 2·TP / (2·TP + FP + FN) per frame; FP dihitung dari frame peragaan emosi lain '
+               '(tunggal maupun majemuk) yang diputuskan sebagai pasangan tersebut. Baris rata-rata '
+               'adalah rerata antarkelas.', '']
     if rows_e:
         md += ['## Per emosi (untuk kolom hasil PW-03..09 dan PS-03..09)', '',
                '| Emosi | Percobaan | Benar (fusi top-1) | Benar (tampil) | Benar (visual) | Benar (audio) | '

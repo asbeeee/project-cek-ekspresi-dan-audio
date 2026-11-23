@@ -49,3 +49,9 @@ runs/
 
 # Skrip lama yang sudah digantikan, lihat archive/README.txt
 archive/
+
+# Tangkapan layar fusion_webcam.py (tombol s) bisa memuat wajah peserta; jangan diunggah
+tangkapan/
+
+# Log latihan dari skrip tabel (bukan data pengujian)
+log_coba/

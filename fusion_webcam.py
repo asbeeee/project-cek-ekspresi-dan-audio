@@ -35,11 +35,20 @@ Cara pakai
 
    Pencatat menyala dengan --log atau otomatis kalau --peserta diisi. Log masuk
    ke log_pengujian/. Selama mencatat, tombol 0-7 dan h/j/k/l mengisi label
-   benar, m menandai kejadian, dan a/z/t/g dikunci.
+   benar, m menandai kejadian, f menyembunyikan panel skor, dan a/z/t/g dikunci.
+
+6) Gerakan kepala robot sesuai emosi (node robot/ainex_emotion_gesture, port 8093):
+       $env:AINEX_RESPONSE_TOKEN='token-yang-sama-dengan-di-robot'
+       ... --gesture_url http://192.168.50.10:8093
+
+   Emosi yang stabil sekitar 1,5 detik dikirim sekali ke robot; Netral tidak
+   dikirim. Detail di robot_gesture.py dan robot/README_GERAK.md.
 
 Kontrol
 -------
-    q = keluar | a/z = alpha +/- | t/g = tau +/-
+    q = keluar | s = simpan tangkapan layar | a/z = alpha +/- | t/g = tau +/-
+    (s menyimpan tampilan saat itu ke folder tangkapan/ untuk laporan; pastikan
+    orang yang tampil di layar setuju gambarnya disimpan)
     (a/z dinonaktifkan saat --no_speech, karena fusion memakai visual saja)
 
 Input grayscale (GRAYSCALE_INPUT)
@@ -65,7 +74,15 @@ jadi gabungan seperti "Sedih-Netral" tidak punya arti - yang dimaksud sebenarnya
 dari dua kelas teratas adalah netral, keputusannya dipaksa jadi TUNGGAL memakai
 kelas teratas, walaupun selisihnya lebih kecil dari tau.
 
-RESPONS ROBOT SUDAH DIHAPUS (18 September 2026)
+GERAKAN ROBOT PER EMOSI (22 November 2026)
+------------------------------------------
+Atas permintaan pembimbing, robot kembali diberi respons: satu gerakan kepala
+untuk tiap emosi kecuali Netral (--gesture_url, robot_gesture.py). Berbeda dari
+lambaian lama di bawah, gerakan ini berjalan di node robot tersendiri (port 8093)
+dan tidak mengubah node milik proyek pendamping (port 8091/8092). Hanya kepala
+yang digerakkan, di dalam batas posisi yang sudah diuji.
+
+RESPONS ROBOT SUDAH DIHAPUS (18 September 2026) - catatan lama
 -----------------------------------------------
 Pemicu lambaian tangan saat ekspresi 'happy' dulu ada di berkas ini, tapi
 sudah dihapus - bukan sekadar dimatikan. Alasannya lingkup, bukan teknis:
@@ -116,6 +133,7 @@ from ultralytics import YOLO
 
 from common import EMOTIONS, EMOTIONS_ID, SR, DURATION, N_MFCC, load_audio_cnn
 from mobile_app import MobileAppClient, to_app_payload
+from robot_gesture import RobotGestureClient
 
 # Pencatat pengujian real-time ada di pengujian/session_logger.py (dipakai juga
 # oleh pengujian/analyze_session.py). Folder itu ditambahkan di BELAKANG
@@ -212,9 +230,27 @@ def pilih_device(pilihan):
 # ===================================================================
 # PEKERJA AUDIO
 # ===================================================================
+# Level rata-rata |sampel| per blok 0,1 detik yang dianggap ada suara. Ruangan senyap
+# dengan mikrofon laptop biasanya di bawah ini; ucapan biasa jauh di atasnya.
+LEVEL_BERSUARA = 0.001
+SENYAP_PERINGATAN_S = 5.0
+
+
+def pilih_mic(spec):
+    """--mic boleh nomor perangkat (lihat pengujian/cek_mic.py) atau None = bawaan Windows."""
+    if spec in (None, ''):
+        return None
+    try:
+        return int(spec)
+    except ValueError:
+        return spec
+
+
 class AudioWorker:
-    def __init__(self, model):
+    def __init__(self, model, device=None):
         self.model = model
+        self.device = device
+        self.last_sound_t = time.time()
         self.buffer = np.zeros(SR * DURATION, dtype=np.float32)
         self.lock = threading.Lock()
         self.p_audio = np.ones(len(EMOTIONS)) / len(EMOTIONS)
@@ -229,6 +265,8 @@ class AudioWorker:
             self.buffer = np.roll(self.buffer, -len(mono))
             self.buffer[-len(mono):] = mono
             self.audio_level = float(np.abs(mono).mean())
+            if self.audio_level > LEVEL_BERSUARA:
+                self.last_sound_t = time.time()
 
     def _infer_loop(self):
         while self.running:
@@ -244,12 +282,23 @@ class AudioWorker:
 
     def start(self):
         self.stream = sd.InputStream(
-            samplerate=SR, channels=1, dtype='float32',
+            device=self.device, samplerate=SR, channels=1, dtype='float32',
             callback=self._callback, blocksize=int(SR * 0.1)
         )
+        try:
+            nama = sd.query_devices(self.stream.device, 'input')['name']
+        except Exception:
+            nama = str(self.stream.device)
+        self.device_name = nama
+        print("[audio] mikrofon: %s" % nama)
+        self.last_sound_t = time.time()
         self.stream.start()
         self.thread = threading.Thread(target=self._infer_loop, daemon=True)
         self.thread.start()
+
+    def senyap(self):
+        """True bila mikrofon tidak menangkap suara selama SENYAP_PERINGATAN_S detik terakhir."""
+        return time.time() - self.last_sound_t > SENYAP_PERINGATAN_S
 
     def stop(self):
         self.running = False
@@ -578,6 +627,38 @@ def crop_face(frame, box, pad=FACE_PAD):
 
 
 # ===================================================================
+# TANGKAPAN LAYAR (tombol s)
+# ===================================================================
+TANGKAPAN_DIR = BASE_DIR / "tangkapan"
+
+
+def simpan_tangkapan(frame, session=None, sudah_diingatkan=None):
+    """Simpan tampilan yang sedang di layar (lengkap dengan kotak wajah dan panel).
+
+    Untuk gambar di laporan (Subbab 4.2.6 dan Lampiran C). Log pengujian sendiri
+    tidak menyimpan citra; tangkapan ini hanya dibuat bila operator menekan s.
+    """
+    if frame is None:
+        print("[s] belum ada tampilan untuk disimpan.")
+        return None
+    TANGKAPAN_DIR.mkdir(parents=True, exist_ok=True)
+    dasar = time.strftime("%Y%m%d_%H%M%S")
+    path, k = TANGKAPAN_DIR / (dasar + ".png"), 1
+    while path.exists():
+        k += 1
+        path = TANGKAPAN_DIR / ("%s_%d.png" % (dasar, k))
+    cv2.imwrite(str(path), frame)
+    print("[s] tangkapan layar disimpan: %s" % path)
+    if sudah_diingatkan is not None and not sudah_diingatkan[0]:
+        print("[s] Ingat: lembar persetujuan menyatakan citra peserta tidak disimpan. Pakai tangkapan "
+              "dengan wajah sendiri atau peserta yang sudah setuju.")
+        sudah_diingatkan[0] = True
+    if session is not None:
+        session.event('tangkapan', path.name)
+    return path
+
+
+# ===================================================================
 # TAMPILAN
 # ===================================================================
 TYPE_COLOR = {
@@ -588,7 +669,7 @@ TYPE_COLOR = {
 
 
 def draw_overlay(frame, p_visual, p_audio, p_final, result, alpha, tau,
-                 fps, audio_level, face_box, speech_on=True, source_label="",
+                 fps, audio_level, face_box, speech_on=True, source_label="", mic_senyap=False,
                  ):
     h, w = frame.shape[:2]
     color = TYPE_COLOR.get(result['type'], (255, 255, 255))
@@ -637,12 +718,22 @@ def draw_overlay(frame, p_visual, p_audio, p_final, result, alpha, tau,
         mic_txt = "mic: OFF (--no_speech)"
     cv2.putText(frame, "FPS: %.1f   %s" % (fps, mic_txt),
                 (12, yb + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (180, 255, 180), 1)
+    if speech_on and mic_senyap:
+        # Peringatan besar: hasil audio dari mikrofon senyap tidak bermakna
+        # (model cenderung menebak satu kelas saja) dan ikut menarik hasil fusi.
+        baris = ["MIC SENYAP", "bicara / periksa mikrofon"]
+        ukuran = [cv2.getTextSize(b, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)[0] for b in baris]
+        lebar = max(u[0] for u in ukuran)
+        x0, y1 = max(340, w - lebar - 20), h - 50
+        cv2.rectangle(frame, (x0 - 8, y1 - 44), (x0 + lebar + 8, y1 + 8), (0, 0, 160), -1)
+        cv2.putText(frame, baris[0], (x0, y1 - 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
+        cv2.putText(frame, baris[1], (x0, y1), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
 
     if source_label:
         cv2.putText(frame, source_label, (12, yb + 48),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, (150, 200, 255), 1)
 
-    keys = "q=keluar  t/g=tau" if not speech_on else "q=keluar  a/z=alpha  t/g=tau"
+    keys = "q=keluar s=simpan t/g=tau" if not speech_on else "q=keluar s=simpan a/z=alpha t/g=tau"
     cv2.putText(frame, keys, (12, yb + 72),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.45, (150, 150, 150), 1)
 
@@ -691,6 +782,9 @@ def parse_args(argv=None):
     g_aud = p.add_argument_group("Audio")
     g_aud.add_argument('--no_speech', '--no-speech', dest='no_speech', action='store_true',
                        help="Jalankan visual-only: tanpa mikrofon, tanpa model audio, alpha dikunci 1.0.")
+    g_aud.add_argument('--mic', default=None, metavar='N',
+                       help="Nomor perangkat mikrofon (lihat: python pengujian/cek_mic.py). "
+                            "Bawaan: mikrofon bawaan Windows.")
 
     g_fus = p.add_argument_group("Parameter fusion")
     g_fus.add_argument('--alpha', type=float, default=ALPHA,
@@ -735,6 +829,19 @@ def parse_args(argv=None):
                        help="Nyalakan pencatat pengujian (pengujian/session_logger.py). "
                             "Otomatis menyala kalau --peserta diisi. Kalau --web_url dipakai, "
                             "log pengiriman ikut ditulis ke *_kirim.csv.")
+
+    g_rob = p.add_argument_group("Gerakan robot")
+    g_rob.add_argument('--gesture_url', '--gesture-url', dest='gesture_url', default=None, metavar='URL',
+                       help="Node gerakan di robot, contoh http://192.168.50.10:8093. "
+                            "Emosi yang stabil dikirim sekali; Netral tidak menggerakkan robot.")
+    g_rob.add_argument('--gesture_token', '--gesture-token', dest='gesture_token',
+                       default=os.environ.get('AINEX_RESPONSE_TOKEN', ''), metavar='TOKEN',
+                       help="Token yang sama dengan di robot "
+                            "(default: variabel lingkungan AINEX_RESPONSE_TOKEN).")
+    g_rob.add_argument('--gesture_hold', type=float, default=1.5, metavar='DETIK',
+                       help="Lama emosi harus stabil sebelum dikirim ke robot (default: 1.5).")
+    g_rob.add_argument('--gesture_min_conf', type=float, default=0.5, metavar='P',
+                       help="Keyakinan fusi minimal untuk menggerakkan robot (default: 0.5).")
 
     # --log-dir --no-log --peserta --sesi --jarak --cahaya --lux --bising --snr --mode --catatan
     add_logger_args(p)
@@ -793,7 +900,7 @@ def main(argv=None):
             return 1
         print("[3/%d] Load model audio (CNN-MFCC)..." % total)
         audio_model = load_audio_cnn(args.audio_model, DEVICE)
-        worker = AudioWorker(audio_model)
+        worker = AudioWorker(audio_model, device=pilih_mic(args.mic))
 
     print("[%d/%d] Siapkan sumber gambar..." % (total, total))
     cap = open_camera(args)
@@ -820,8 +927,12 @@ def main(argv=None):
             'visual_model': args.visual_model,
             'audio_model': None if args.no_speech else args.audio_model,
             'no_speech': args.no_speech, 'grayscale': GRAYSCALE_INPUT, 'device': DEVICE,
+            'mic': None if args.no_speech else getattr(worker, 'device_name', args.mic),
             'min_face': args.min_face, 'rotate': args.rotate, 'flip': args.flip,
             'web_url': args.web_url, 'web_room': args.web_room if args.web_url else None,
+            'gesture_url': args.gesture_url,
+            'gesture_hold': args.gesture_hold if args.gesture_url else None,
+            'gesture_min_conf': args.gesture_min_conf if args.gesture_url else None,
         })
 
     app = None
@@ -843,6 +954,25 @@ def main(argv=None):
         app.start()
         print("[app] Mengirim hasil ke %s room '%s'." % (app.url, app.room_id))
 
+    gesture = None
+    if args.gesture_url:
+        try:
+            gesture = RobotGestureClient(args.gesture_url, args.gesture_token,
+                                         hold_s=args.gesture_hold, min_conf=args.gesture_min_conf,
+                                         session=session)
+        except ValueError as e:
+            print("ERROR: %s" % e)
+            worker.stop()
+            cap.release()
+            if app is not None:
+                app.close()
+            if session is not None:
+                session.close()
+            return 1
+        gesture.start()
+        print("[robot] Gerakan dikirim ke %s (stabil %.1f s, keyakinan >= %.2f)."
+              % (gesture.url, gesture.hold_s, gesture.min_conf))
+
     prev_t = time.time()
     fps = 0.0
     last_p_visual = np.ones(len(EMOTIONS)) / len(EMOTIONS)
@@ -851,6 +981,8 @@ def main(argv=None):
     streaming = hasattr(cap, 'read_with_id')
 
     locked_warned = [False]
+    layar_terakhir = [None]          # tampilan terakhir, untuk tombol s
+    tangkapan_diingatkan = [False]
 
     def handle_key(key):
         """Tangani tombol. Kembalikan False kalau diminta keluar."""
@@ -860,6 +992,9 @@ def main(argv=None):
             return True
         if key == ord('q'):
             return False
+        if key == ord('s'):
+            simpan_tangkapan(layar_terakhir[0], session, tangkapan_diingatkan)
+            return True
         # Satu sesi pengujian harus satu konfigurasi (PANDUAN_PENGUJIAN bagian B).
         if session is not None and key in (ord('a'), ord('z'), ord('t'), ord('g')):
             if not locked_warned[0]:
@@ -941,18 +1076,24 @@ def main(argv=None):
 
             if app is not None:
                 app.submit(to_app_payload(result, face_box is not None))
+            if gesture is not None:
+                gesture.submit(result, face_box is not None)
 
             label_src = source_label
             if app is not None:
                 label_src += "  |  " + app.status_text()
+            if gesture is not None:
+                label_src += "  |  " + gesture.status_text()
 
             frame = draw_overlay(frame, p_visual, p_audio, p_final,
                                  result, ALPHA, TAU, fps, worker.audio_level, face_box,
                                  speech_on=not args.no_speech,
-                                 source_label=label_src)
+                                 source_label=label_src,
+                                 mic_senyap=(not args.no_speech) and worker.senyap())
             if session is not None:
                 frame = session.draw_hud(frame)
             cv2.imshow('Multimodal Emotion Fusion (Realtime)', frame)
+            layar_terakhir[0] = frame
 
             # Dicatat SETELAH imshow supaya latensi mencakup penampilan hasil.
             if session is not None:
@@ -973,6 +1114,9 @@ def main(argv=None):
         if app is not None:
             app.close()
             print(app.summary())
+        if gesture is not None:
+            gesture.close()
+            print(gesture.summary())
         if session is not None:
             session.close()
         print("Selesai.")

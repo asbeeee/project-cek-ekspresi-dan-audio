@@ -12,6 +12,23 @@ Tombol (di jendela OpenCV server):
   h Senang+Terkejut   j Marah+Jijik   k Takut+Terkejut   l Marah+Sedih   (emosi majemuk diperagakan)
   0 kosongkan label (jeda / pergantian ekspresi)
   m tandai kejadian (mis. "kabel dilepas"), dicatat ke berkas _kejadian.csv
+  f tampilkan / sembunyikan panel skor langsung
+
+Panel skor langsung (pojok kanan atas) menghitung, untuk sesi yang sedang
+berjalan, akurasi top-1 pada peragaan emosi tunggal dan untuk tiap emosi majemuk:
+porsi keputusan majemuk yang tepat, porsi keluaran yang memuat minimal satu emosi
+benar, dan F1-score. Rumusnya sama dengan analyze_session.py (frame berlabel,
+--settle detik pertama setelah label diganti dibuang), jadi angkanya sama dengan
+hasil analisis sesi itu. Angka untuk laporan tetap diambil dari analyze_session.py
+karena skrip itu menggabungkan semua sesi dan peserta.
+
+F1-score satu emosi majemuk, misalnya Senang+Terkejut, dihitung per frame:
+  TP = peserta memperagakan Senang+Terkejut dan sistem memutuskan majemuk Senang+Terkejut
+  FN = peserta memperagakan Senang+Terkejut tetapi keluaran sistem lain
+       (tunggal, majemuk dengan pasangan lain, atau tidak yakin)
+  FP = sistem memutuskan majemuk Senang+Terkejut padahal yang diperagakan emosi lain
+       (emosi tunggal maupun emosi majemuk lain)
+  F1 = 2·TP / (2·TP + FP + FN)
 
 Cara pasang singkat (lihat PANDUAN_PENGUJIAN.md untuk lengkapnya):
     from session_logger import SessionLogger, add_logger_args
@@ -46,6 +63,7 @@ TRUTH_KEYS = {
     'h': 'happy+surprise', 'j': 'angry+disgust', 'k': 'fear+surprise', 'l': 'angry+sad',
     '0': '',
 }
+COMPOUNDS = [v for v in TRUTH_KEYS.values() if '+' in v]   # sudah urut abjad, sama dengan canon_pair
 _ID = dict(zip(EMOTIONS, NAMES_ID))
 
 
@@ -73,6 +91,9 @@ def add_logger_args(parser):
     g.add_argument('--mode', default='fusi', choices=['fusi', 'visual', 'audio'],
                    help='fusi, visual saja (α=1), atau audio saja (α=0)')
     g.add_argument('--catatan', default='')
+    g.add_argument('--settle', type=float, default=1.0,
+                   help='detik pertama setelah label diganti yang tidak dihitung di panel skor langsung '
+                        '(samakan dengan analyze_session.py --settle)')
     return parser
 
 
@@ -85,13 +106,16 @@ class SessionLogger:
 
     def __init__(self, log_dir='log_pengujian', peserta='P00', sesi='S0', jarak=None, cahaya='', lux=None,
                  bising='', snr=None, mode='fusi', catatan='', alpha=0.5, tau=0.20, tau_conf=0.40,
-                 enabled=True, flush_every=30, extra_meta=None):
+                 enabled=True, flush_every=30, extra_meta=None, settle=1.0):
         self.enabled = enabled
         self.alpha, self.tau, self.tau_conf = alpha, tau, tau_conf
         self.truth, self.segment, self.t_change = '', 0, time.perf_counter()
         self.n, self.t0 = 0, time.perf_counter()
         self.flush_every = flush_every
         self.last_key_msg, self.last_key_t = '', 0.0
+        self.settle, self.show_score = float(settle), True
+        self.sc = {c: dict(n=0, tp=0, fp=0, fn=0, tepat=0, satu=0) for c in COMPOUNDS}
+        self.sc_single = [0, 0]                            # [benar, total] top-1 fusi pada emosi tunggal
         if not enabled:
             return
         Path(log_dir).mkdir(parents=True, exist_ok=True)
@@ -100,7 +124,7 @@ class SessionLogger:
         self.path = str(base) + '.csv'
         self.meta = dict(peserta=peserta, sesi=sesi, jarak_m=jarak, cahaya=cahaya, lux=lux, bising=bising,
                          snr_db=snr, mode=mode, catatan=catatan, alpha=alpha, tau=tau, tau_conf=tau_conf,
-                         mulai=datetime.now().isoformat(timespec='seconds'), berkas=os.path.basename(self.path))
+                         settle_skor_s=self.settle, mulai=datetime.now().isoformat(timespec='seconds'), berkas=os.path.basename(self.path))
         # Info tambahan dari program pemanggil (model, sumber kamera, dsb.) supaya
         # tiap sesi bisa dilacak konfigurasinya saat menulis laporan.
         if extra_meta:
@@ -120,7 +144,8 @@ class SessionLogger:
     def from_args(cls, args, alpha, tau, tau_conf, extra_meta=None):
         return cls(log_dir=args.log_dir, peserta=args.peserta, sesi=args.sesi, jarak=args.jarak, cahaya=args.cahaya,
                    lux=args.lux, bising=args.bising, snr=args.snr, mode=args.mode, catatan=args.catatan,
-                   alpha=alpha, tau=tau, tau_conf=tau_conf, enabled=not args.no_log, extra_meta=extra_meta)
+                   alpha=alpha, tau=tau, tau_conf=tau_conf, enabled=not args.no_log, extra_meta=extra_meta,
+                   settle=getattr(args, 'settle', 1.0))
 
     @staticmethod
     def mode_alpha(mode, default):
@@ -151,6 +176,9 @@ class SessionLogger:
             self.event('tanda', 'ditandai operator')
             self.last_key_msg, self.last_key_t = 'Kejadian ditandai', time.perf_counter()
             return True
+        if ch == 'f':
+            self.show_score = not self.show_score
+            return True
         return False
 
     def event(self, name, detail=''):
@@ -179,6 +207,7 @@ class SessionLogger:
         order = np.argsort(-pf, kind='stable')
         t1, t2 = int(order[0]), int(order[1])
         jenis, tampil, pasangan = self._decision(pf, result, tau, tau_conf, t1, t2)
+        self._update_score(jenis, tampil, pasangan, EMOTIONS[t1], t_done)
         face = face_box is not None
         row = [self.n, datetime.now().isoformat(timespec='milliseconds'), f'{t_done - self.t0:.3f}', self.truth,
                self.segment if self.truth else '', f'{t_done - self.t_change:.3f}' if self.truth else '',
@@ -215,12 +244,88 @@ class SessionLogger:
         return typ, EMOTIONS[t1], ''
 
     # ------------------------------------------------------------------
+    def _update_score(self, jenis, tampil, pasangan, top1, t_done):
+        """Perbarui panel skor langsung. Sama dengan analyze_session.metrics()."""
+        t = self.truth
+        if not t or t_done - self.t_change < self.settle:
+            return
+        pred = pasangan if jenis == 'majemuk' else tampil   # "tidak yakin" tampil sebagai netral
+        for c, s in self.sc.items():
+            if t == c:
+                s['n'] += 1
+                s['tp' if pred == c else 'fn'] += 1
+            elif pred == c:
+                s['fp'] += 1
+        if t in self.sc:
+            s = self.sc[t]
+            s['tepat'] += int(pred == t)
+            s['satu'] += int(bool(set(pred.split('+')) & set(t.split('+'))))
+        elif '+' not in t:
+            self.sc_single[0] += int(top1 == t)
+            self.sc_single[1] += 1
+
+    def score_rows(self):
+        """[(pasangan, frame, porsi tepat, porsi minimal satu benar, F1)] untuk emosi majemuk yang sudah diperagakan."""
+        rows = []
+        for c, s in self.sc.items():
+            if s['n']:
+                den = 2 * s['tp'] + s['fp'] + s['fn']
+                rows.append((c, s['n'], s['tepat'] / s['n'], s['satu'] / s['n'], 2 * s['tp'] / den if den else 0.0))
+        return rows
+
+    def _score_parts(self):
+        pct = lambda x: f'{100 * x:.1f}%'.replace('.', ',')     # noqa: E731
+        b, n = self.sc_single
+        title = f'SKOR LANGSUNG ({self.meta["sesi"] if self.enabled else "-"}, buang {str(self.settle).rstrip("0").rstrip(".").replace(".", ",")} s awal)'
+        single = f'Tunggal: top-1 {pct(b / n) if n else "-"}  ({n} frame)'
+        rows = self.score_rows()
+        cells = [[truth_text(c), str(fr), pct(tp), pct(sa), f'{f1:.2f}'.replace('.', ',')]
+                 for c, fr, tp, sa, f1 in rows]
+        foot = (f'F1 rata-rata (makro): {sum(r[4] for r in rows) / len(rows):.2f}'.replace('.', ',')
+                if rows else 'Majemuk: belum diperagakan (h/j/k/l)')
+        return title, single, ['Majemuk', 'frame', 'tepat', '>=1', 'F1'], cells, foot
+
+    def score_lines(self):
+        """Versi teks (huruf monospace) untuk terminal."""
+        title, single, head, cells, foot = self._score_parts()
+        lines = [title, single]
+        if cells:
+            fmt = '{:<15}{:>6}{:>7}{:>7}{:>6}'
+            lines += [fmt.format(*head)] + [fmt.format(*c) for c in cells]
+        return lines + [foot]
+
+    def _draw_score(self, frame, cv2, w):
+        """Panel skor di pojok kanan atas; kolom angka rata kanan supaya lurus."""
+        title, single, head, cells, foot = self._score_parts()
+        fs, lh, gap, font = 0.38, 15, 10, cv2.FONT_HERSHEY_SIMPLEX
+        tw = lambda t: cv2.getTextSize(t, font, fs, 1)[0][0]           # noqa: E731
+        table = [head] + cells if cells else []
+        colw = [max(tw(r[i]) for r in table) for i in range(5)] if table else []
+        width = max([tw(title), tw(single), tw(foot)] + ([sum(colw) + gap * 4] if table else []))
+        n_lines = 3 + len(table)
+        x0, y0 = max(w - width - 18, 0), 8
+        box = frame.copy()
+        cv2.rectangle(box, (x0 - 6, y0), (w - 6, y0 + lh * n_lines + 8), (25, 25, 25), -1)
+        frame = cv2.addWeighted(box, 0.7, frame, 0.3, 0)
+        put = lambda t, x, i, col=(235, 235, 235): cv2.putText(frame, t, (x, y0 + lh * (i + 1)), font, fs, col, 1)  # noqa: E731
+        put(title, x0, 0, (120, 230, 255))
+        put(single, x0, 1)
+        for i, row in enumerate(table):
+            x = x0
+            for j, t in enumerate(row):
+                put(t, x if j == 0 else x + colw[j] - tw(t), 2 + i, (170, 170, 170) if i == 0 else (235, 235, 235))
+                x += colw[j] + gap
+        put(foot, x0, 2 + len(table))
+        return frame
+
     def draw_hud(self, frame):
         """Tulis status pencatatan di pojok kanan bawah frame (tidak ikut tersimpan)."""
         if not self.enabled:
             return frame
         import cv2
         h, w = frame.shape[:2]
+        if self.show_score:
+            frame = self._draw_score(frame, cv2, w)
         txt = f'REC {self.meta["peserta"]} {self.meta["sesi"]} | benar: {truth_text(self.truth)}'
         (tw, th), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
         x0, y0 = w - tw - 16, h - 14
@@ -239,3 +344,5 @@ class SessionLogger:
         self.f.close()
         self.fe.close()
         print(f'[log] {self.n} frame tersimpan di {self.path}')
+        print('[log] ' + '\n[log] '.join(self.score_lines()))
+        print('[log] Angka untuk laporan: jalankan analyze_session.py pada folder log.')
