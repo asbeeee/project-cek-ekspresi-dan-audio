@@ -55,3 +55,7 @@ tangkapan/
 
 # Log latihan dari skrip tabel (bukan data pengujian)
 log_coba/
+
+# CK+ (lisensi melarang distribusi ulang) - salinan lokal ada di webcam/datasets/ckplus_raw/
+tempCK+*/
+ckplus_raw/
