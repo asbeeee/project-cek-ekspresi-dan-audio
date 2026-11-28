@@ -26,6 +26,11 @@ with patch.dict(sys.modules, {'rospy': ros, 'std_msgs': MagicMock(), 'std_msgs.m
     spec.loader.exec_module(node)
 
 CONFIG = yaml.safe_load((PKG / 'config/gestures.yaml').read_text(encoding='utf-8'))
+# Senang di config memakai action group bawaan (greet). Tes gerakan kepala memakai anggukan lama.
+ANGGUK = [{'t': 0.3, 'turun': 0.06}, {'t': 0.3, 'turun': -0.03}, {'t': 0.3, 'turun': 0.06},
+          {'t': 0.3, 'turun': -0.03}, {'t': 0.3, 'turun': 0}]
+KONFIG_ANGGUK = copy.deepcopy(CONFIG)
+KONFIG_ANGGUK['gerakan']['happy'] = dict(nama='Senang - angguk', langkah=copy.deepcopy(ANGGUK))
 TOKEN = 'test-token-123456'
 
 
@@ -46,6 +51,8 @@ class ConfigTests(unittest.TestCase):
             g, tilt, p, _ = node.susun_gerakan(cfg)
             for emosi, x in g.items():
                 gerak = [s for s in x['langkah'] if s[0] == 'gerak']
+                if x['aksi'] and not x['langkah']:
+                    continue
                 if x['pose']:
                     self.assertFalse(gerak, emosi)
                     continue
@@ -71,15 +78,15 @@ class ConfigTests(unittest.TestCase):
 
     def test_gerakan_berbeda_satu_sama_lain(self):
         g, _, _, _ = node.susun_gerakan(copy.deepcopy(CONFIG))
-        pola = {e: repr(x['pose']) + repr([s[:3] if s[0] == 'gerak' else s for s in x['langkah']])
+        pola = {e: repr(x['aksi']) + repr(x['pose']) + repr([s[:3] if s[0] == 'gerak' else s for s in x['langkah']])
                 for e, x in g.items()}
         self.assertEqual(len(set(pola.values())), len(pola))
 
     def test_menolak_config_berbahaya(self):
         rusak = []
-        c = copy.deepcopy(CONFIG); c['gerakan']['happy']['langkah'][0]['turun'] = 0.50; rusak.append(c)     # lewat batas
-        c = copy.deepcopy(CONFIG); c['gerakan']['happy']['langkah'][-1]['turun'] = 0.05; rusak.append(c)    # tidak kembali
-        c = copy.deepcopy(CONFIG); c['gerakan']['happy']['langkah'][0]['turun'] = 0.45; rusak.append(c)     # terlalu cepat
+        c = copy.deepcopy(KONFIG_ANGGUK); c['gerakan']['happy']['langkah'][0]['turun'] = 0.50; rusak.append(c)     # lewat batas
+        c = copy.deepcopy(KONFIG_ANGGUK); c['gerakan']['happy']['langkah'][-1]['turun'] = 0.05; rusak.append(c)    # tidak kembali
+        c = copy.deepcopy(KONFIG_ANGGUK); c['gerakan']['happy']['langkah'][0]['turun'] = 0.45; rusak.append(c)     # terlalu cepat
         c = copy.deepcopy(CONFIG); c['gerakan']['neutral'] = {'langkah': [{'t': 1, 'turun': 0}]}; rusak.append(c)
         c = copy.deepcopy(CONFIG); c['tilt']['maks_offset'] = 0.8; rusak.append(c)                          # batas keras
         c = copy.deepcopy(CONFIG); c['gerakan']['happy']['aksi'] = '../rm'; rusak.append(c)
@@ -91,7 +98,7 @@ class ConfigTests(unittest.TestCase):
 
 class PenggerakTests(unittest.TestCase):
     def setUp(self):
-        self.cfg = copy.deepcopy(CONFIG)
+        self.cfg = copy.deepcopy(KONFIG_ANGGUK)
         self.cfg['jeda_s'] = 0
         self.p = node.Penggerak(self.cfg, True)
         self.ev = dict(event_id='uji-1', emotion='happy', confidence=0.9)
@@ -123,6 +130,7 @@ class PenggerakTests(unittest.TestCase):
             self.assertEqual(self.p.gerak(dict(self.ev, event_id='uji-2'))[1]['status'], 'cooldown')
 
     def test_live_butuh_kalibrasi(self):
+        self.cfg['perangkat_sudah_dicek'] = False   # config asli sudah true setelah robot dicek
         with self.assertRaises(ValueError):
             node.Penggerak(self.cfg, False)
 
@@ -167,6 +175,54 @@ class PenggerakTests(unittest.TestCase):
             self.assertEqual(self.p.gerak(dict(self.ev, emotion='happy'))[0], 200)
         self.assertEqual(pan.publish.call_count, 2)
         self.assertEqual(pan.publish.call_args.args[0]['position'], 0.0)
+
+
+class AksiTests(unittest.TestCase):
+    """Senang memakai action group bawaan: lama dibaca dari .d6a dan node menunggu sampai selesai."""
+
+    def setUp(self):
+        import sqlite3
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        con = sqlite3.connect(str(Path(self.tmp.name) / 'greet.d6a'))
+        con.execute('CREATE TABLE ActionGroup ([Index] INTEGER, Time INTEGER, Servo1 INTEGER)')
+        con.executemany('INSERT INTO ActionGroup VALUES (?, ?, ?)', [(1, 500, 500), (2, 700, 520), (3, 300, 500)])
+        con.commit()
+        con.close()
+        self.cfg = copy.deepcopy(CONFIG)
+        self.cfg['folder_aksi'] = self.tmp.name
+        self.cfg['jeda_s'] = 0
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_senang_memakai_greet(self):
+        g, _, _, _ = node.susun_gerakan(copy.deepcopy(CONFIG))
+        self.assertEqual(g['happy']['aksi'], 'greet')
+
+    def test_lama_aksi_dari_d6a(self):
+        self.assertAlmostEqual(node.lama_aksi(Path(self.tmp.name) / 'greet.d6a'), 1.5)
+        self.assertIsNone(node.lama_aksi(Path(self.tmp.name) / 'tidak_ada.d6a'))
+        p = node.Penggerak(self.cfg, True)
+        self.assertAlmostEqual(p.gerakan['happy']['durasi'], 1.5)
+
+    def test_live_menolak_bila_greet_tidak_ada(self):
+        cfg = copy.deepcopy(CONFIG)
+        cfg['perangkat_sudah_dicek'] = True
+        cfg['folder_aksi'] = str(Path(self.tmp.name) / 'kosong')
+        with patch.dict(sys.modules, {'ainex_interfaces': MagicMock(), 'ainex_interfaces.msg': MagicMock()}):
+            with self.assertRaises(ValueError):
+                node.Penggerak(cfg, False)
+
+    def test_live_menunggu_aksi_selesai(self):
+        p = node.Penggerak(self.cfg, True)
+        p.dry_run = False
+        p.manager = MagicMock()                     # run_action langsung kembali
+        with patch.object(node.time, 'sleep') as tidur:
+            kode, isi = p.gerak(dict(event_id='a1', emotion='happy', confidence=0.9))
+        self.assertEqual(kode, 200)
+        p.manager.run_action.assert_called_once_with('greet')
+        self.assertTrue(any(c.args[0] > 1.4 for c in tidur.call_args_list), tidur.call_args_list)
 
 
 class PoseTests(unittest.TestCase):
@@ -231,7 +287,7 @@ class PoseTests(unittest.TestCase):
                                   ('lengan', 1000, 850), ('kepala', 0.30)])
 
     def test_live_membuka_motionmanager_bila_ada_pose(self):
-        cfg = copy.deepcopy(self.cfg)
+        cfg = copy.deepcopy(KONFIG_ANGGUK)
         cfg['perangkat_sudah_dicek'] = True
         mm = MagicMock()
         modul = MagicMock()
@@ -240,7 +296,7 @@ class PoseTests(unittest.TestCase):
                                       'ainex_kinematics': MagicMock(), 'ainex_kinematics.motion_manager': modul}):
             p = node.Penggerak(cfg, False)
         self.assertIs(p.manager, mm)
-        modul.MotionManager.assert_called_once_with(cfg['folder_aksi'])
+        modul.MotionManager.assert_called_once_with(str(Path(cfg['folder_aksi'])))   # pemisah path ikut OS
 
 
 class HttpTests(unittest.TestCase):

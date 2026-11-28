@@ -50,6 +50,25 @@ MAKS_LANGKAH = 16
 MAKS_DURASI_S = 8.0
 
 
+def lama_aksi(path):
+    """Lama action group bawaan (berkas .d6a, SQLite) dalam detik, dari kolom Time tiap baris.
+
+    None bila berkas tidak ada atau formatnya lain; node lalu menganggap run_action
+    sudah menunggu sampai gerakan selesai.
+    """
+    try:
+        import sqlite3
+        con = sqlite3.connect("file:%s?mode=ro" % Path(path).resolve(), uri=True)
+        try:
+            baris = con.execute("SELECT * FROM ActionGroup").fetchall()
+        finally:
+            con.close()
+        total = sum(float(b[1]) for b in baris) / 1000.0
+        return total if total > 0 else None
+    except Exception:
+        return None
+
+
 def _angka(x, nama):
     if type(x) not in (int, float) or not math.isfinite(x):
         raise ValueError("%s harus angka" % nama)
@@ -290,6 +309,17 @@ class Penggerak:
         self.config = config
         self.dry_run = dry_run
         self.gerakan, self.tilt, self.pan, self.servo = susun_gerakan(config)
+        folder_aksi = Path(config.get("folder_aksi", ""))
+        for emosi, g in self.gerakan.items():
+            g["durasi_aksi"] = 0.0
+            if g["aksi"]:
+                d = lama_aksi(folder_aksi / (g["aksi"] + ".d6a"))
+                if d:
+                    g["durasi_aksi"] = d
+                    g["durasi"] += d
+                    rospy.loginfo("Aksi %s untuk %s: %.1f detik", g["aksi"], emosi, d)
+                    if g["durasi"] > 10:
+                        rospy.logwarn("Aksi %s lebih dari 10 detik; laptop bisa menganggapnya gagal", g["aksi"])
         live = config.get("emosi_live", [])
         if not isinstance(live, list) or any(e not in self.gerakan for e in live):
             raise ValueError("emosi_live hanya boleh berisi emosi yang punya gerakan")
@@ -377,7 +407,11 @@ class Penggerak:
                 time.sleep(max(d - jeda, 0) + 0.05)
             return
         if g["aksi"]:
+            t0 = time.monotonic()
             self.manager.run_action(g["aksi"])
+            sisa = g["durasi_aksi"] - (time.monotonic() - t0)
+            if sisa > 0:            # run_action tidak menunggu: tahan sampai action selesai
+                time.sleep(sisa)
         if not g["langkah"]:
             return
         dipakai = ["tilt"] + (["pan"] if self.pan is not None else [])

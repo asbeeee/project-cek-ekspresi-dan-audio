@@ -8,7 +8,7 @@ Robot menjalankan satu gerakan lalu kembali ke posisi awal.
 
 | Emosi | Gerakan | Yang bergerak |
 |---|---|---|
-| Senang | angguk cepat dua kali | kepala |
+| Senang | menyapa (action group bawaan `greet`) | seluruh badan, gerakan bawaan robot |
 | Sedih | menunduk dalam, tangan kanan maju ke depan | kepala + lengan kanan |
 | Terkejut | dua tangan melebar ke depan, kepala mendongak | kepala + dua lengan |
 | Takut | menunduk, dua tangan di depan dada, gemetar | kepala + dua lengan |
@@ -16,7 +16,9 @@ Robot menjalankan satu gerakan lalu kembali ke posisi awal.
 | Jijik | kepala tersentak ke atas dan lengan sedikit mundur, lalu menunduk | kepala + dua lengan |
 | Netral | diam | - |
 
-Kaki tidak pernah digerakkan. Kepala bergerak di rentang tilt -0,15..0,55 radian (tengah
+Kaki tidak pernah digerakkan oleh gerakan buatan sendiri. Senang memakai action group bawaan
+`greet` dari folder `ActionGroups` robot; lamanya dibaca node dari `greet.d6a` dan dicetak saat
+node dijalankan. Action group bawaan tidak melewati batas servo di bawah, jadi jalankan robot di lantai. Kepala bergerak di rentang tilt -0,15..0,55 radian (tengah
 0,30). Rentang 0,20–0,40 yang diuji tim Fazhri hanya sekitar ±6°, jadi anggukan nyaris
 tidak terlihat; rentang baru masih di dalam rentang yang dipakai program contoh AiNex.
 Lengan memakai nomor servo dari `cek_lengan.py` dan arah yang sudah dicek dengan
@@ -64,7 +66,7 @@ Invoke-RestMethod -Method Post -Uri 'http://192.168.50.10:8093/gesture' -Headers
 ```
 
 Hasil yang benar: `status` menampilkan `dry_run: True`, lalu `dry_run_done`.
-Terminal robot mencetak `DRY RUN Senang - angguk cepat dua kali ...`. Robot tidak bergerak.
+Terminal robot mencetak `DRY RUN Senang - menyapa (action group bawaan greet) ...`. Robot tidak bergerak.
 
 Cara cepat mencoba ketujuh emosi sekaligus (tanpa kamera dan model):
 

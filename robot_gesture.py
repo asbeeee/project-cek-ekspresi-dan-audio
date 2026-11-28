@@ -56,7 +56,7 @@ class RobotGestureClient:
     """Pengirim gerakan ke robot di thread terpisah; loop kamera tidak pernah menunggu robot."""
 
     def __init__(self, url, token, hold_s=1.5, min_conf=0.5, porsi=0.7, rearm_s=1.0,
-                 timeout=12.0, session=None, gap_s=0.3):
+                 timeout=20.0, session=None, gap_s=0.3):
         parsed = urlparse(url or "")
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError("--gesture_url harus URL node gerakan robot, contoh http://192.168.50.10:8093")

@@ -9,7 +9,7 @@
 
 # false = node menolak mode live. Ubah ke true SETELAH langkah 3 di README_GERAK.md
 # (arah menunduk sudah dicek dan satu gerakan sudah dites dengan robot ditopang).
-perangkat_sudah_dicek: false
+perangkat_sudah_dicek: true
 
 # Emosi yang boleh menggerakkan robot saat live. Dry-run menerima semua emosi.
 # Hapus emosi yang gerakannya belum dites atau terlihat kurang aman.
@@ -18,7 +18,7 @@ emosi_live: [happy, sad, surprise, fear, angry, disgust]
 min_keyakinan: 0.5      # emosi dengan keyakinan fusi di bawah ini tidak menggerakkan robot
 jeda_s: 1.0             # jeda minimal setelah satu gerakan selesai
 
-# Hanya dipakai bila ada gerakan yang diberi 'aksi' (action group bawaan robot, mis. wave).
+# Folder action group bawaan robot; dipakai gerakan yang diberi 'aksi' (Senang: greet).
 folder_aksi: /home/ubuntu/software/ainex_controller/ActionGroups
 
 tilt:                   # angguk / menunduk / mendongak
@@ -86,13 +86,13 @@ servo:
 # Satu emosi memakai salah satu saja.
 gerakan:
   happy:
-    nama: Senang - angguk cepat dua kali
-    langkah:
-      - {t: 0.3, turun: 0.06}
-      - {t: 0.3, turun: -0.03}
-      - {t: 0.3, turun: 0.06}
-      - {t: 0.3, turun: -0.03}
-      - {t: 0.3, turun: 0}
+    nama: Senang - menyapa (action group bawaan greet)
+    # greet.d6a di folder_aksi. Lama gerakan dibaca node dari berkas itu. Action group bawaan
+    # ikut menggerakkan badan, jadi batas servo di atas tidak berlaku untuknya; jalankan di lantai.
+    # Gerakan lama (angguk cepat dua kali) untuk dikembalikan bila perlu:
+    #   langkah: [{t: 0.3, turun: 0.06}, {t: 0.3, turun: -0.03}, {t: 0.3, turun: 0.06},
+    #             {t: 0.3, turun: -0.03}, {t: 0.3, turun: 0}]
+    aksi: greet
 
   sad:
     nama: Sedih - menunduk dalam, tangan kanan maju ke depan
