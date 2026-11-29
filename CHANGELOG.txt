@@ -1362,3 +1362,416 @@ REVISI  DATASETS.txt A1 (FER2013 kembali jadi sumber utama), A4 (FERPlus jadi
 
       Keempat figur di results/ dirender ulang dengan model baru.
 
+
+===============================================================================
+24. PEMBERSIHAN SETELAH PINDAH LABEL + DAFTAR TERBUKA YANG BARU
+    (22 September 2026)
+===============================================================================
+
+Menggantikan daftar di bagian 18.
+
+PERBAIKAN  Dokumentasi di dalam skrip yang jadi salah setelah bagian 23.
+
+      merge_datasets.py: docstring-nya masih menulis "Bawaannya fer2013plus +
+      expw + kdef" padahal SUMBER_BAWAAN sudah diganti. Tabel sumbernya juga
+      masih menaruh fer2013plus di baris pertama seolah-olah itu yang utama.
+      Keduanya diperbaiki, plus contoh perintah dan dua kalimat yang masih
+      menyebut FER+ sebagai sumber yang dipakai.
+
+      results_figures.py: docstring-nya masih menyuruh memakai
+      gabungan_ferplus_expw dan --prefix fer_ (prefix yang sudah tidak ada
+      sejak bagian 13). Diperbaiki, dan ditambah catatan kenapa
+      figur_sesi_18sep.png SENGAJA tetap membaca CSV ber-tag fer2013plus:
+      figur itu memotret keadaan 18 September, waktu FER+ memang masih
+      dipakai. Bukan sisa yang terlewat.
+
+DATA YANG MENGANGGUR - keputusan ada di user, tidak dihapus sendiri:
+
+      webcam/datasets/expw_raw/origin.7z.001-008     8 berkas   7738 MB
+        Arsip unduhan ExpW, padahal origin/ sudah diekstrak penuh. INI YANG
+        PALING BESAR - 7.7 GB. Aman dihapus.
+
+      webcam/datasets/combined_noexpw/           42477 berkas    176 MB
+        Artefak ablasi bagian 21. Bisa dibuat ulang dengan satu perintah.
+
+      webcam/datasets/fer2013plus/               33500 berkas     61 MB
+        Sengaja disimpan supaya percobaan FER+ bisa diulang tanpa membangun
+        ulang - lihat DATASETS.txt A4.
+
+      tempCK+ 2/ (dan tempCK+/ yang kosong)        981 berkas      2 MB
+        Cuma berisi salinan kembar CK+48 yang sudah dicek md5. Aman dihapus.
+
+      webcam/datasets/ckplus_raw/ckextended.csv      1 berkas      7 MB
+        Versi CSV CK+ yang tidak dipakai karena tidak punya ID subjek.
+        Disimpan sebagai catatan; kecil.
+
+
+===============================================================================
+25. YANG MASIH TERBUKA (per 22 September 2026)
+===============================================================================
+
+- PERSAMAAN 2.2 BELUM PUNYA ANGKA, DAN BELUM BISA PUNYA. Tabel 3.3 di
+  proposal minta precision/recall/F1 per KOMBINASI emosi, disapu di
+  tau 0.15/0.20/0.25. Masalahnya bukan di kode: TIDAK ADA satu pun dataset di
+  proyek ini yang punya label majemuk. FER2013, ExpW, KDEF, CK+, RAVDESS,
+  CREMA-D, SAVEE, TESS semuanya label tunggal 7 kelas. Jadi tidak ada acuan
+  kebenaran untuk "senang-terkejut", pada tau berapa pun.
+
+  Yang ADA sekarang cuma sebaran keputusannya (TUNGGAL 71.0% akurasi 0.9178,
+  MAJEMUK 9.7% label asli di top-2 0.8798, TIDAK YAKIN 19.3%) dan itu bukan
+  yang diminta Tabel 3.3. Pilihannya: anotasi sendiri sebagian data jadi
+  majemuk, pakai "label asli ada di top-2" sebagai proksi dan katakan begitu
+  terang-terangan, atau ubah lingkup kontribusinya. Ini yang paling mendesak
+  karena Tabel 3.3 adalah kontribusi utama proposal.
+
+- PASANGAN WAJAH-SUARA DI FUSION ITU SINTETIS. pasangkan() menjodohkan sampel
+  visual dan audio yang LABELNYA SAMA, lalu sisi yang lebih sedikit diulang
+  sampai jumlahnya sama (audio 1829 -> 9622, jadi tiap klip dipakai ~5 kali).
+  Akibatnya wajah marah selalu berpasangan dengan suara marah, dan kasus
+  bertentangan - wajah tenang, suara tegang - TIDAK PERNAH muncul di test.
+  Angka fusion 0.8020 karena itu punya optimisme yang terpisah dari soal
+  kebocoran penutur. Harus disebut di laporan.
+
+- RESPONS ROBOT SUDAH DIHAPUS DARI KODE, tapi Tujuan (c), Rumusan Masalah (c),
+  Tabel 3.5, dan frasa "untuk Interaksi Sosial" di judul masih menuntut
+  keluaran gerakan aktuator. Ini keputusan dokumen yang perlu dibicarakan
+  dengan pembimbing, bukan pekerjaan kode. Semua kodenya masih ada di riwayat
+  git kalau diputuskan dihidupkan lagi.
+
+- MODEL AUDIO MANA YANG DIPAKAI DI SISTEM AKHIR belum diputuskan. Saran di
+  bagian 16: pakai best_audio_cnn.pt (dilatih semua data), laporkan 0.4778 /
+  0.4387 sebagai perkiraan jujur untuk penutur asing. Kalau pindah ke
+  best_audio_cnn_spk.pt, ALPHA harus ikut jadi 0.60 (bagian 19).
+
+- KEPUTUSAN LABEL BELUM TERTUTUP RAPAT. FER2013 menang telak di CK+ (+11.1
+  poin) tapi KALAH tipis di KDEF (0.9444 lawan 0.9524). Buktinya bertumpu
+  berat pada satu test set 927 gambar. Kalau nanti ada domain uji bersih
+  lain, layak dicek ulang.
+
+- KELAS DISGUST MASIH YANG PALING LEMAH: F1 0.3430 di test gabungan, recall
+  cuma 0.2773. Lebih baik daripada 0.3287 di susunan FER+, tapi tetap jauh di
+  bawah kelas lain. Penyebabnya campuran: FER2013 cuma punya 436 gambar
+  disgust, dan tambahan dari ExpW justru sumber yang labelnya paling berisik.
+
+- results/*fusion_a0.60* dan sebagian besar results/metrics_face_gabungan_*,
+  *_lama_*, *_abl_* adalah catatan konfigurasi LAMA. Isinya tidak salah untuk
+  perbandingan masing-masing, tapi jangan dipakai mewakili sistem sekarang.
+  Angka sistem sekarang ada di metrics_face_baru_*, metrics_fusion_dep_a0.50,
+  dan metrics_audio_test.
+
+
+===============================================================================
+26. KONEKSI LAN KE ROBOT AiNex DIBENAHI, IP ROBOT JADI 192.168.50.10
+    (9 November 2026)
+===============================================================================
+
+MASALAH  Robot tidak bisa di-SSH lewat kabel LAN, padahal "ping 192.168.50.2"
+      berhasil.
+
+      Penyebabnya dua:
+
+      a) 192.168.50.2 itu IP ADAPTOR ETHERNET LAPTOP SENDIRI, bukan robot.
+         Ping-nya dibalas laptop sendiri - kelihatan dari TTL=128 (Windows);
+         Linux di robot membalas TTL=64. Sapuan 192.168.50.1-254 tidak
+         menemukan perangkat lain sama sekali.
+
+      b) Port Ethernet robot diset DHCP, sementara laptop tidak membagikan IP.
+         Robot menunggu sekitar 40 detik, gagal, lalu mereset port-nya - dan
+         reset itu memutus sesi SSH (gejalanya: tidak bisa mengetik, lalu
+         putus). Robot hanya terjangkau lewat IPv6 link-local
+         fe80::da3a:ddff:fe80:b70f (MAC D8:3A:DD:80:B7:0F, prefix Raspberry
+         Pi), dan itu pun hilang sekitar 1 detik di tiap siklus.
+
+PERBAIKAN  IP statis di robot, lewat NetworkManager (dijalankan di robot):
+
+          sudo nmcli con add type ethernet ifname eth0 con-name lan-static \
+              ipv4.method manual ipv4.addresses 192.168.50.10/24 \
+              ipv6.method link-local connection.autoconnect-priority 100
+          sudo nmcli con up lan-static
+
+      Setelahnya 192.168.50.10 membalas 111 dari 111 ping selama 90 detik
+      (TTL=64), port SSH terbuka. Profil tersimpan dan seharusnya aktif lagi
+      setelah reboot - ini BELUM diuji.
+
+      Susunan sekarang:
+          laptop  Ethernet  192.168.50.2/24   (manual, jangan diubah)
+          robot   eth0      192.168.50.10/24  (profil 'lan-static')
+          SSH     ubuntu@192.168.50.10
+
+      Kalau suatu saat .10 tidak menjawab, masuk lewat IPv6 link-local:
+          ssh ubuntu@fe80::da3a:ddff:fe80:b70f%17
+      (%17 = index adaptor Ethernet di laptop ini; cek dengan ipconfig.)
+      Untuk mengembalikan ke DHCP: sudo nmcli con delete lan-static
+
+KAMERA ROBOT  Sudah dilayani web_video_server di port 8080, tidak perlu
+      menjalankan apa-apa di robot. Daftar topik ada di
+      http://192.168.50.10:8080/ - yang dipakai /camera/image_raw (ada juga
+      /camera/image_rect_color).
+
+      Diuji dengan NetworkCamera milik fusion_webcam.py sendiri: mode stream,
+      640x480, stabil sekitar 11 fps selama 15 detik. Gambar sudah tegak,
+      tidak perlu --rotate. Sekali sempat terputus (WinError 10054) dan
+      tersambung ulang sendiri.
+
+      Perintah:
+          python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --no_speech
+      Tanpa --no_speech: kamera robot + mikrofon laptop (fusion penuh).
+      Wajah jauh dari robot tidak terdeteksi? Tambah --min_face 50.
+
+UBAH  fusion_webcam.py - contoh URL kamera di docstring (baris 17) dan di
+      epilog --help (baris 638) diganti dari 192.168.50.2 ke 192.168.50.10.
+      Tidak ada perubahan logika.
+
+BELUM  README.md baris 166 masih memakai 192.168.50.2, dan baris 168 masih
+      menyebut --wave_url yang sudah dihapus di bagian 19. Salinan
+      "fusion_webcam - Copy.py" juga masih memakai IP lama.
+      (README sudah dibetulkan di bagian 27.)
+
+
+===============================================================================
+27. HASIL EMOSI DIKIRIM KE APLIKASI HP + PENCATATAN HASIL LIVE
+    (14 November 2026)
+===============================================================================
+
+Proyek pendamping (github.com/Rizuki25/Robot-Asistive-Socially-Sign-Language)
+punya aplikasi HP (app-mobile) dengan backend Node di port 3001 yang SUDAH
+menyediakan POST /api/emotion-result dan panel wajah robot di HP. Selama ini
+yang mengisinya cuma program isyarat mereka (--emotion): visual saja, tanpa
+audio, dan memakai model lama merged_baseline. fusion_webcam.py belum bisa
+mengirim ke sana.
+
+Repo pendamping juga memuat salinan fusion_webcam.py di Emotion/. Bedanya
+dengan versi di sini cuma IP lama dan opsi --face_mesh (kerangka MediaPipe
+untuk tampilan); tidak ada yang diambil.
+
+BARU  mobile_app.py
+      - to_app_payload(): keputusan Persamaan 2.2 -> payload aplikasi.
+        Tabel pemetaannya di README bagian "Aplikasi HP". Wajah tidak
+        terdeteksi dikirim 'no_face' walaupun audio jalan, karena panelnya
+        panel wajah dan p_visual saat itu cuma sisa frame lama. Keputusan di
+        bawah 0.40 selalu jadi 'uncertain' - backend menolak 'detected' di
+        bawah itu, dan TAU_CONF bisa diturunkan lewat --tau_conf.
+      - MobileAppClient: kirim di thread sendiri, menyimpan satu hasil
+        terbaru saja (tidak menumpuk kalau backend lambat), label sama
+        diulang tiap 0.5 detik, kirim 'paused' saat keluar.
+      - LiveLogger: CSV per frame + .json konfigurasi run.
+
+UBAH  fusion_webcam.py - opsi baru --web_url, --web_room (default demo-ta),
+      --web_api_key (default dari MODEL_API_KEY), --log [CSV]. Status
+      pengiriman ikut tampil di baris sumber overlay. Tanpa opsi baru,
+      perilakunya sama seperti sebelumnya.
+
+UBAH  README.md - bagian "Menjalankan" dibetulkan (IP 192.168.50.10,
+      --wave_url dibuang), bagian baru "Aplikasi HP" dan "Mencatat hasil live".
+
+PENGUJIAN (14 November 2026)
+      - Validasi asli aplikasi (app-mobile/shared/emotion.js, normalizeEmotion)
+        dijalankan di server Node kecil. 6000 hasil acak dari
+        compound_emotion_decision - semua tipe, tau_conf 0.40 dan 0.25,
+        10% tanpa wajah - dipetakan dan dikirim: 1302 terkirim (sisanya
+        sengaja tertimpa hasil yang lebih baru), 0 ditolak.
+      - API key salah -> pesan 401 jelas, overlay 'GAGAL'. API key benar ->
+        terkirim. Backend mati -> pesan "backend sudah jalan?", tidak crash.
+      - Run nyata 25 detik dengan webcam laptop (robot sedang tidak
+        tersambung, adaptor Ethernet laptop 'Disconnected'): 751 baris log,
+        51 kiriman (~2 per detik), 0 ditolak, 'paused' terkirim saat keluar.
+        Tidak ada wajah di depan kamera selama run itu, jadi jalur 'detected'
+        hanya teruji lewat 6000 hasil acak di atas.
+
+BELUM DIUJI
+      - Dengan backend app-mobile yang sebenarnya dan HP sungguhan (yang
+        dipakai di atas hanya validatornya).
+      - Dengan kamera robot - robot sedang mati/tercabut saat pengujian.
+      (Keduanya sudah diuji di bagian 28, kecuali HP sungguhan.)
+
+
+===============================================================================
+28. PENCATAT PENGUJIAN DIPASANG, --log LAMA DIBUANG, DUA CSV DIPULIHKAN
+    (14 November 2026)
+===============================================================================
+
+BARU DI GIT  pengujian/ - eval_offline.py, session_logger.py,
+      analyze_session.py, common.py, PANDUAN_PENGUJIAN.md, dan
+      Lembar_Pengujian_Hasbi.docx. Semua ini yang menghasilkan angka BAB V,
+      tapi belum pernah di-commit sama sekali.
+
+UBAH  fusion_webcam.py - pencatat pengujian/session_logger.py dipasang,
+      sesuai PANDUAN bagian B (yang ditulis untuk nama skrip lama
+      fusion_realtime.py / laptop_server.py, dan belum pernah dipasang):
+      - opsi --peserta --sesi --jarak --cahaya --lux --bising --snr --mode
+        --catatan --log-dir --no-log, plus --log
+      - pencatat menyala dengan --log atau otomatis kalau --peserta diisi,
+        supaya sesi uji tidak lupa tercatat dan demo biasa tidak menulis log
+      - --mode visual -> alpha 1, audio -> alpha 0; --no_speech dicatat
+        sebagai mode visual, --mode audio + --no_speech ditolak
+      - a/z/t/g dikunci selama mencatat (PANDUAN: satu sesi satu konfigurasi)
+      - kejadian putus/tersambung kamera tercatat otomatis
+      - _meta.json ikut mencatat model, sumber kamera, device, web_url
+        (session_logger.py diberi parameter extra_meta)
+      - latensi diukur dari frame diterima sampai setelah imshow
+
+HAPUS  --log versi bagian 27 (LiveLogger di mobile_app.py). Isinya tumpang
+      tindih dengan session_logger.py, dan tidak punya label benar, jadi
+      tidak bisa dipakai analyze_session.py. Sisa log-nya di results/live/
+      tidak dihapus.
+
+PERBAIKAN  mobile_app.py - 'localhost' di --web_url diganti 127.0.0.1.
+      Di Windows, localhost dicoba lewat IPv6 dulu, sementara backend
+      app-mobile hanya mendengar IPv4. Diukur ke backend asli: ~2000 ms per
+      kiriman lewat localhost, 1-15 ms lewat 127.0.0.1. Run nyata sebelumnya
+      (kamera robot, ~4 menit) rata-rata bolak-balik 1519 ms dan cuma 94
+      kiriman - panel di HP tertinggal ~1.5 detik dari wajah.
+
+PERBAIKAN  analyze_session.py - _kirim.csv dilewati seperti _kejadian.csv.
+      Tanpa ini, folder log yang berisi _kirim.csv langsung error KeyError.
+
+DIPULIHKAN  results/metrics_face_test.csv dan confusion_face_test.csv.
+      Keduanya tertimpa (belum di-commit) oleh run results_calculation.py
+      tanpa --tag: nama berkasnya jadi face_test, sama dengan berkas lama
+      dari test FER2013. Isi yang menimpa identik byte-per-byte dengan
+      metrics/confusion_face_baru_all_test.csv, jadi tidak ada yang hilang.
+      Sekarang kembali ke versi commit: FER2013 test, 3591 gambar,
+      accuracy 0.6811.
+
+PENGUJIAN (14 November 2026, kamera robot + backend app-mobile asli)
+      18 detik, tombol operator disimulasikan, --peserta P99 --sesi T1 tanpa
+      --log: pencatat menyala sendiri, 395 frame, label benar terbagi dua
+      segmen (happy, happy+surprise), tombol 'a' ditolak dan alpha tetap
+      0.50, tanda 'm' masuk _kejadian.csv, 73 kiriman ke app rata-rata
+      7.2 ms, 0 gagal. analyze_session.py membaca log itu dan menghasilkan
+      semua tabel. Latensi rata-rata 14 ms (target 300 ms); FPS 22 (target
+      30) - dibatasi laju stream kamera robot, bukan pemrosesan.
+      Angka akurasinya tidak bermakna: tidak ada peserta yang memperagakan.
+
+===============================================================================
+29. GERAKAN KEPALA ROBOT PER EMOSI + TABEL UJI PER SUBJEK (SESI S9)
+    (22 November 2026)
+===============================================================================
+
+Dua permintaan pembimbing: (1) hasil tiap orang yang benar-benar diuji per
+emosi, bukan hanya angka gabungan; (2) robot bergerak untuk tiap ekspresi,
+satu gerakan per emosi, Netral tidak.
+
+BARU  robot/ainex_emotion_gesture/ - node ROS di robot (port 8093).
+      scripts/emotion_gesture_node.py + config/gestures.yaml. Hanya kepala:
+      Senang angguk cepat 2x, Sedih menunduk pelan, Terkejut mendongak cepat,
+      Takut menunduk lalu gemetar, Marah geleng (tanpa pan: dua hentakan),
+      Jijik memalingkan wajah (tanpa pan: mendongak pelan). Pola keamanan
+      sama dengan response_node.py milik Fazhri: token wajib, dry-run bawaan,
+      live hanya setelah perangkat_sudah_dicek: true, sibuk ditolak (tidak
+      diantre), jeda antar gerakan, ID duplikat diabaikan, berhenti total
+      setelah error. Config ditolak bila gerakan keluar rentang tilt
+      0.20-0.40, terlalu cepat, atau tidak kembali ke tengah.
+      Node Fazhri (8091/8092) tidak diubah.
+
+BARU  robot_gesture.py - pengirim di laptop. Emosi teratas fusi yang
+      bertahan 1.5 detik (wajah terdeteksi, bukan TIDAK YAKIN, keyakinan
+      >= 0.5, bukan Netral) dikirim sekali. Emosi yang sama baru dikirim lagi
+      setelah hilang 1 detik. Koneksi gagal: jeda 30 detik. Setiap kiriman
+      dicatat di _kejadian.csv (gerak_kirim / gerak_selesai).
+
+UBAH  fusion_webcam.py - opsi --gesture_url, --gesture_token (bawaan dari
+      AINEX_RESPONSE_TOKEN), --gesture_hold, --gesture_min_conf. Status robot
+      tampil di overlay; gesture_url ikut di _meta.json.
+
+UBAH  pengujian/tabel_common.py - sesi S9 (terang, 1.0 m, tenang, 7 emosi
+      x 3, robot bergerak). jalankan menanyakan URL node gerakan dan token;
+      token diteruskan lewat variabel lingkungan, tidak tercetak.
+
+BARU  pengujian/tabel_subjek.py - tabel emosi x subjek (benar/percobaan)
+      dan tabel respons robot per subjek (sesuai, gerakan salah, diam, waktu
+      sampai gerak), plus rincian tiap percobaan. hitung_lama membuat tabel
+      per subjek dari log S1-S5 yang sudah ada. Aturan benar per percobaan
+      sama dengan analyze_session.py (dicek: jumlah percobaan dan benar
+      sama persis untuk kelima log S1-S5).
+
+BARU  robot/README_GERAK.md (salin ke robot, dry-run, kalibrasi arah
+      menunduk dan pan, live, sesi S9), robot/tests/ (25 tes dengan ROS
+      tiruan dan node dry-run lokal, termasuk satu sesi S9 tiruan sampai
+      tabelnya).
+
+BELUM DICEK DI ROBOT  arah tilt (menunduk = angka kecil?), topic dan
+      rentang pan, dan tampilan fisik tiap gerakan.
+
+===============================================================================
+30. GERAKAN LENGAN, ARAH SERVO DICEK, ATURAN STABIL, WAKTU RESPONS ROBOT
+    (23 November 2026)
+===============================================================================
+
+Gerakan di bagian 29 hanya kepala dan anggukannya nyaris tidak terlihat.
+Gerakan ditambah lengan, arah servo dicek langsung di robot, dan sesi S9
+dijalankan untuk P01-P04.
+
+UBAH  config/gestures.yaml - rentang tilt -0.15..0.55 (tengah 0.30, arah -1
+      sudah dicek). Gerakan 'pose' memakai servo lengan 13-16, 19, 20 lewat
+      MotionManager: Sedih menunduk dalam + tangan kanan maju, Terkejut dua
+      tangan melebar ke depan, Takut dua tangan di depan dada lalu gemetar,
+      Marah tangan kanan ke depan lalu menyapu ke samping, Jijik kepala
+      tersentak naik + lengan mundur lalu menunduk. Senang tetap angguk.
+      Dari cek_arah.py: siku hanya menekuk ke belakang dan servo 17/18 tidak
+      menjawab, jadi keduanya tidak dipakai.
+
+UBAH  emotion_gesture_node.py - jenis gerakan 'pose' (kepala + lengan).
+      Servo kaki ditolak, rentang dan kecepatan tiap servo dibatasi, gerakan
+      wajib kembali ke posisi_awal, 'skala' untuk uji setengah jalan.
+      Jawaban HTTP memuat duration_s.
+
+BARU  scripts/cek_lengan.py, cek_arah.py, atur_pose.py (cek dan atur servo
+      lengan), robot/coba_7_emosi.py (kirim 7 emosi tanpa kamera).
+
+UBAH  robot_gesture.py - emosi harus bertahan 1.5 detik berturut-turut
+      (kedipan ke emosi lain < 0.3 detik tidak memutus hitungan) dan muncul
+      di >= 70% frame. Lama gerakan dari robot (dur=) ikut dicatat.
+
+UBAH  pengujian/tabel_subjek.py - tabel ketiga: waktu dari ekspresi
+      terdeteksi sampai perintah dikirim dan sampai robot bergerak.
+
+UBAH  robot/tests - 31 tes, termasuk salah baca 0.5 detik yang tidak boleh
+      menggerakkan robot.
+
+CATATAN  gestures.yaml, robot_gesture.py, tabel_subjek.py, dan
+      test_robot_gesture.py sempat tersimpan versi lama di laptop; diganti
+      versi terbaru pada 23 Nov malam, semua tes lulus. Salin ulang
+      gestures.yaml ke robot bila belum.
+
+Hasil S9 (4 peserta, 61 percobaan): akurasi 52,5%, respons robot sesuai
+29,5%, 1 gerakan salah, terdeteksi -> robot bergerak rata-rata 1,57 detik.
+Robot sering diam karena keyakinan gabungan jarang mencapai 0.5 saat
+mikrofon senyap (model suara menebak takut).
+
+
+===============================================================================
+31. PEMILIHAN WAJAH CONDONG KE TENGAH (28 November 2026)
+===============================================================================
+
+Masalah: kotak wajah sering pindah ke latar yang ramai (bukan wajah), karena
+Haar Cascade menandai pola latar sebagai wajah dan program selalu mengambil
+kotak TERBESAR.
+
+BARU  face_select.py - PemilihWajah. Setiap kandidat diberi skor
+      luas_relatif x bobot_tengah x bonus_lanjut:
+        - bobot_tengah = exp(-d^2 / (2 sigma^2)), d = jarak pusat kotak ke
+          pusat frame (0 di tengah, 1 di tepi); sigma bawaan 0.40
+        - kandidat dengan bobot_tengah < 0.10 (pusat dekat tepi/sudut)
+          dibuang, kecuali menyambung wajah sebelumnya
+        - bonus x2 untuk kotak yang IoU >= 0.3 dengan wajah sebelumnya;
+          ingatan dilupakan setelah 15 frame tanpa wajah
+      Kalau semua kandidat dibuang, frame dianggap tanpa wajah (hasil visual
+      terakhir dipakai, sama seperti sebelumnya).
+
+UBAH  fusion_webcam.py
+      - memakai PemilihWajah, bukan detect_largest_face (fungsi lama tetap
+        ada untuk pengujian/lampiran_ab.py)
+      - opsi baru --face_center SIGMA (0 = kotak terbesar seperti dulu) dan
+        --face_neighbors N (minNeighbors Haar, bawaan 5; naikkan ke 6-8 bila
+        latar masih sering terbaca wajah)
+      - kandidat yang tidak dipilih digambar kotak abu-abu tipis di layar
+      - meta log sesi mencatat face_center dan face_neighbors
+
+BARU  robot/tests/test_face_select.py - 10 tes (latar besar di pojok/samping
+      kalah dari wajah tengah, kandidat di tepi dibuang, sigma 0 = perilaku
+      lama, bonus wajah sebelumnya). Semua 45 tes di robot/tests lulus.
+
+CATATAN  Hasil pengujian di Laporan TA II (S1-S9) memakai pemilihan lama
+      (kotak terbesar). Peserta yang duduk jauh di tepi frame kini bisa tidak
+      terdeteksi; pakai --face_center 0 bila perlu perilaku lama.

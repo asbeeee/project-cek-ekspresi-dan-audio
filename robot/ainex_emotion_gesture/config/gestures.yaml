@@ -1,0 +1,157 @@
+# Gerakan kepala AiNex untuk tiap emosi (dibaca emotion_gesture_node.py)
+# Tugas Akhir - Hasbi Huda Maulaya (140910220045)
+#
+# Satuan posisi kepala = satuan topic HeadState, yaitu radian (ainex_controller.py mengubahnya
+# ke pulsa servo). Tengah 0.30 dan rentang 0.20-0.40 diuji tim pendamping, tetapi rentang itu
+# hanya sekitar ±6°, jadi anggukan nyaris tidak terlihat. Rentang di bawah diperlebar ke
+# -0.15..0.55 (sekitar 26° menunduk dan 14° mendongak dari tengah), masih jauh di dalam rentang
+# pulsa 250-625 yang dipakai program contoh bawaan AiNex untuk kepala.
+
+# false = node menolak mode live. Ubah ke true SETELAH langkah 3 di README_GERAK.md
+# (arah menunduk sudah dicek dan satu gerakan sudah dites dengan robot ditopang).
+perangkat_sudah_dicek: true
+
+# Emosi yang boleh menggerakkan robot saat live. Dry-run menerima semua emosi.
+# Hapus emosi yang gerakannya belum dites atau terlihat kurang aman.
+emosi_live: [happy, sad, surprise, fear, angry, disgust]
+
+min_keyakinan: 0.5      # emosi dengan keyakinan fusi di bawah ini tidak menggerakkan robot
+jeda_s: 1.0             # jeda minimal setelah satu gerakan selesai
+
+# Folder action group bawaan robot; dipakai gerakan yang diberi 'aksi' (Senang: greet).
+folder_aksi: /home/ubuntu/software/ainex_controller/ActionGroups
+
+tilt:                   # angguk / menunduk / mendongak
+  topic: /head_tilt_controller/command
+  tengah: 0.30
+  min: -0.15
+  maks: 0.55
+  arah: -1              # dicek 22 Nov 2026: angka mengecil = menunduk
+  maks_offset: 0.45     # paling jauh 0.45 dari tengah
+  maks_kecepatan: 1.2   # radian per detik (~70°/detik)
+
+pan:                    # menoleh kiri-kanan
+  # BELUM DICEK dan saat ini tidak dipakai gerakan mana pun.
+  # Cara mencari topic, tengah, dan batasnya: README_GERAK.md langkah 3b.
+  aktif: false
+  topic: /head_pan_controller/command
+  tengah: 0.0
+  min: -0.30
+  maks: 0.30
+  arah: 1
+  maks_offset: 0.25
+  maks_kecepatan: 0.9
+
+# ---------------------------------------------------------------------------
+# Servo lengan (satuan pulsa 0-1000), untuk gerakan 'pose'.
+# Nomor ID dari ros_ws/src/ainex_driver/ainex_kinematics/scripts/ainex_controller.py.
+# Servo kaki (1-12) ditolak node supaya robot tetap seimbang. Kepala tetap lewat 'turun'
+# (topic HeadState, batas tilt di atas), sama seperti gerakan kepala lainnya.
+#
+# Arah, DICEK di robot dengan cek_arah.py (22 Nov 2026):
+#   r_sho_pitch  naik  = lengan kanan maju ke depan        (165 lurus ke bawah)
+#   r_sho_roll   naik  = lengan kanan membuka ke samping   (170 dekat badan)
+#   r_el_yaw     turun = siku kanan menekuk ke BELAKANG; naik = lurus/sedikit ke depan (maks ~990)
+#   lengan kiri  = cermin kanan: nilai kiri = 1000 - nilai kanan (dicek juga)
+#   el_pitch (servo 17/18) tidak menjawab saat dibaca, jadi tidak dipakai: lengan atas
+#   tidak bisa diputar, dan siku tidak bisa menekuk ke depan seperti siku manusia.
+servo:
+  id: {l_sho_pitch: 13, r_sho_pitch: 14, l_sho_roll: 15, r_sho_roll: 16, l_el_yaw: 19, r_el_yaw: 20}
+  posisi_awal:                  # dari action 'stand'
+    l_sho_pitch: 835
+    r_sho_pitch: 165
+    l_sho_roll: 830
+    r_sho_roll: 170
+    l_el_yaw: 150
+    r_el_yaw: 850
+  batas:                        # rentang yang dipakai action bawaan robot
+    l_sho_pitch: [350, 970]       # 970/30 = lengan ~30° ke belakang (recline_to_stand memakai 1000/0)
+    r_sho_pitch: [30, 650]
+    l_sho_roll: [480, 880]
+    r_sho_roll: [120, 520]
+    l_el_yaw: [10, 550]
+    r_el_yaw: [450, 990]
+  maks_kecepatan: 800           # pulsa per detik (~190°/detik)
+  # 1.0 = gerakan penuh. Arah sudah dicek dan tes setengah jalan (0.5) sudah aman.
+  # Turunkan ke 0.5 lagi bila mengubah pose dan ingin mencobanya pelan-pelan.
+  skala: 1.0
+
+# ---------------------------------------------------------------------------
+# Dua jenis gerakan:
+#   langkah : kepala saja lewat topic HeadState (offset dari tengah)
+#       turun  + menunduk, - mendongak;  kanan  + / - menoleh;  t = detik;  tahan = diam (detik)
+#   pose    : lengan (pulsa servo) + kepala (turun)
+#       {t: detik, sendi: {nama_sendi: pulsa}, turun: offset}; yang tidak ditulis tetap di posisi sebelumnya
+#       langkah terakhir wajib mengembalikan lengan ke posisi_awal dan kepala ke turun: 0
+# Satu emosi memakai salah satu saja.
+gerakan:
+  happy:
+    nama: Senang - menyapa (action group bawaan greet)
+    # greet.d6a di folder_aksi. Lama gerakan dibaca node dari berkas itu. Action group bawaan
+    # ikut menggerakkan badan, jadi batas servo di atas tidak berlaku untuknya; jalankan di lantai.
+    # Gerakan lama (angguk cepat dua kali) untuk dikembalikan bila perlu:
+    #   langkah: [{t: 0.3, turun: 0.06}, {t: 0.3, turun: -0.03}, {t: 0.3, turun: 0.06},
+    #             {t: 0.3, turun: -0.03}, {t: 0.3, turun: 0}]
+    aksi: greet
+
+  sad:
+    nama: Sedih - menunduk dalam, tangan kanan maju ke depan
+    pose:
+      - {t: 1.0, turun: 0.40}
+      - {t: 1.0, sendi: {r_sho_pitch: 450, r_sho_roll: 140, r_el_yaw: 600}}
+      - {tahan: 1.5}
+      - {t: 1.0, sendi: {r_sho_pitch: 165, r_sho_roll: 170, r_el_yaw: 850}}
+      - {t: 1.0, turun: 0}
+
+  surprise:
+    nama: Terkejut - dua tangan melebar ke depan, kepala mendongak
+    pose:
+      - {t: 0.45, turun: -0.20, sendi: {r_sho_pitch: 470, r_sho_roll: 360, r_el_yaw: 960,
+                                        l_sho_pitch: 530, l_sho_roll: 640, l_el_yaw: 40}}
+      - {tahan: 1.3}
+      - {t: 1.2, turun: 0, sendi: {r_sho_pitch: 165, r_sho_roll: 170, r_el_yaw: 850,
+                                   l_sho_pitch: 835, l_sho_roll: 830, l_el_yaw: 150}}
+
+  fear:
+    nama: Takut - menunduk, dua tangan di depan dada, gemetar
+    pose:
+      - {t: 0.6, turun: 0.30}
+      - {t: 0.8, sendi: {r_sho_pitch: 400, r_sho_roll: 140, r_el_yaw: 620,
+                         l_sho_pitch: 600, l_sho_roll: 860, l_el_yaw: 380}}
+      - {t: 0.2, sendi: {r_sho_pitch: 430, r_sho_roll: 185, l_sho_pitch: 570, l_sho_roll: 815}}
+      - {t: 0.2, sendi: {r_sho_pitch: 400, r_sho_roll: 140, l_sho_pitch: 600, l_sho_roll: 860}}
+      - {t: 0.2, sendi: {r_sho_pitch: 430, r_sho_roll: 185, l_sho_pitch: 570, l_sho_roll: 815}}
+      - {t: 0.2, sendi: {r_sho_pitch: 400, r_sho_roll: 140, l_sho_pitch: 600, l_sho_roll: 860}}
+      - {t: 0.2, sendi: {r_sho_pitch: 430, r_sho_roll: 185, l_sho_pitch: 570, l_sho_roll: 815}}
+      - {t: 0.2, sendi: {r_sho_pitch: 400, r_sho_roll: 140, l_sho_pitch: 600, l_sho_roll: 860}}
+      - {tahan: 0.5}
+      - {t: 1.0, sendi: {r_sho_pitch: 165, r_sho_roll: 170, r_el_yaw: 850,
+                         l_sho_pitch: 835, l_sho_roll: 830, l_el_yaw: 150}}
+      - {t: 0.6, turun: 0}
+
+  angry:
+    nama: Marah - tangan kanan lurus ke depan lalu menyapu keluar ke samping
+    pose:
+      - {t: 0.5, turun: 0.10}
+      - {t: 0.7, sendi: {r_sho_pitch: 540, r_sho_roll: 170, r_el_yaw: 940}}
+      - {tahan: 0.3}
+      - {t: 0.35, sendi: {r_sho_roll: 420}}
+      - {tahan: 0.7}
+      - {t: 1.0, turun: 0, sendi: {r_sho_pitch: 165, r_sho_roll: 170, r_el_yaw: 850}}
+
+  disgust:
+    nama: Jijik - tersentak mundur (kepala naik, lengan ke belakang), lalu memantul menunduk
+    # Kaki tidak digerakkan, jadi badan tidak benar-benar condong ke belakang; kesan "mundur"
+    # datang dari kepala yang tersentak naik dan dua lengan yang ditarik ke belakang-samping.
+    pose:
+      - {t: 0.3, turun: -0.25, sendi: {r_sho_pitch: 60, r_sho_roll: 260, r_el_yaw: 760,
+                                       l_sho_pitch: 940, l_sho_roll: 740, l_el_yaw: 240}}
+      - {tahan: 0.6}
+      - {t: 0.5, turun: 0.30, sendi: {r_sho_pitch: 165, r_sho_roll: 170, r_el_yaw: 850,
+                                      l_sho_pitch: 835, l_sho_roll: 830, l_el_yaw: 150}}
+      - {tahan: 0.4}
+      - {t: 0.3, turun: 0.12}
+      - {t: 0.3, turun: 0.24}
+      - {t: 0.6, turun: 0}
+
+# Netral sengaja tidak punya gerakan.

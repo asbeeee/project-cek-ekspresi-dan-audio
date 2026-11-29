@@ -7,7 +7,6 @@ Termasuk respons robot AiNex Hiwonder (lambaian tangan pada ekspresi *happy*).
 > dikomentari supaya sistem hanya mengenali ekspresi tanpa menggerakkan robot.
 > Cara menghidupkannya ada di bagian [Respons robot: sisi robot](#respons-robot-sisi-robot).
 
-
 > [!WARNING]
 > **Sudah pernah clone repo ini sebelum 28 November 2026? Hapus lalu clone ulang.**
 >
@@ -198,19 +197,90 @@ Webcam laptop + mikrofon:
 python fusion_webcam.py
 ```
 
-Kamera robot AiNex lewat LAN, tanpa audio, dengan respons lambaian:
-```bash
-python fusion_webcam.py \
-  --camera_url "http://192.168.50.2:8080/stream?topic=/camera/image_raw&type=ros_compressed" \
-  --no_speech \
-  --wave_url http://192.168.50.2:5000/wave
+Kamera robot AiNex lewat LAN, tanpa audio (IP robot 192.168.50.10, laptop
+192.168.50.2 - lihat CHANGELOG bagian 26):
+```powershell
+python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --no_speech
 ```
 
-Tanpa `--wave_url`, sistem cetak `[ROBOT] WAVE!` ke konsol (dry-run).
-Cooldown lambaian default 60 detik, ubah dengan `--wave_cooldown DETIK`.
+Hapus `--no_speech` untuk fusion penuh: kamera robot + mikrofon laptop.
 
-Catatan: selama respons lambaian dimatikan, `--wave_url` dan `--wave_token`
-tetap diterima tapi tidak berpengaruh - tidak ada request yang dikirim.
+## Aplikasi HP (app-mobile proyek pendamping)
+
+Hasil emosi bisa tampil di aplikasi HP milik proyek pendamping
+([Robot-Asistive-Socially-Sign-Language](https://github.com/Rizuki25/Robot-Asistive-Socially-Sign-Language),
+folder `app-mobile`). HP menampilkannya sebagai wajah robot beranimasi di
+halaman *Bahasa Isyarat → Suara* dan *Mode Percakapan*. Yang dikirim hanya
+label dan keyakinan, bukan video.
+
+**Cara cepat:** `python web_fusion.py` menyalakan backend, tampilan, dan fusion sekaligus (webcam laptop; `--robot` untuk kamera robot), mencetak alamat untuk HP, lalu mematikan backend dan tampilan saat fusion ditutup. Langkah manualnya:
+
+1. Di repo pendamping, jalankan backend dan frontend (dua terminal):
+   ```powershell
+   cd <repo pendamping>\app-mobile
+   npm.cmd run server
+   ```
+   ```powershell
+   cd <repo pendamping>\app-mobile
+   npm.cmd run dev
+   ```
+2. Buka app di HP (URL network Vite, atau tunnel - lihat README app-mobile),
+   pastikan room-nya `demo-ta`.
+3. Jalankan fusion dengan `--web_url`:
+   ```powershell
+   python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --web_url http://localhost:3001 --web_room demo-ta
+   ```
+
+Pemetaan hasil ke aplikasi (`mobile_app.to_app_payload`):
+
+| Keputusan di layar        | Dikirim ke HP                                  |
+|---------------------------|------------------------------------------------|
+| wajah tidak terdeteksi    | `no_face`                                      |
+| TIDAK YAKIN               | `uncertain` + keyakinan                        |
+| TUNGGAL                   | `detected`, 1 emosi, keyakinan = p1 fusion     |
+| MAJEMUK                   | `detected`, 2 emosi, keyakinan = p1 fusion     |
+| keluar (`q`)              | `paused`, panel di HP langsung kosong          |
+
+Label sama dikirim ulang tiap 0.5 detik (HP menganggap basi setelah 4 detik),
+label berubah langsung dikirim. Status pengiriman tampil di overlay baris
+sumber (`app:demo-ta ok` / `GAGAL`). Kalau backend memakai `MODEL_API_KEY`,
+set variabel yang sama di PowerShell ini atau pakai `--web_api_key`.
+
+**Jangan jalankan bersamaan dengan `--emotion` milik program isyarat
+pendamping** di room yang sama - keduanya akan bergantian menimpa panel wajah
+di HP. Program isyarat tetap boleh jalan tanpa `--emotion`; pesan isyaratnya
+masuk lewat jalur lain (`/api/sign-result`) dan tidak bertabrakan.
+
+`localhost` di `--web_url` otomatis diganti `127.0.0.1`. Di Windows,
+`localhost` dicoba lewat IPv6 dulu sementara backend hanya mendengar IPv4,
+sehingga tiap kiriman tertunda sekitar 2 detik.
+
+## Sesi pengujian real-time (pencatat)
+
+`fusion_webcam.py` memakai pencatat `pengujian/session_logger.py`, dan
+hasilnya dibaca `pengujian/analyze_session.py`. Panduan lengkap:
+`pengujian/PANDUAN_PENGUJIAN.md`.
+
+```powershell
+python fusion_webcam.py --camera_url "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed" --peserta P01 --sesi S1 --jarak 0.5 --cahaya terang --lux 620
+```
+
+- Pencatat menyala dengan `--log`, atau otomatis kalau `--peserta` diisi.
+  Demo biasa tanpa keduanya tidak menulis log.
+- Log masuk ke `log_pengujian/` (ubah dengan `--log-dir`): `<waktu>_<peserta>_<sesi>.csv`
+  per frame, `_meta.json` (kondisi + model + sumber kamera), `_kejadian.csv`
+  (tanda operator, kamera putus/tersambung), dan `_kirim.csv` kalau
+  `--web_url` dipakai (status HTTP dan waktu bolak-balik tiap kiriman).
+- `--mode visual` mengunci alpha 1, `--mode audio` alpha 0. `--no_speech`
+  otomatis dicatat sebagai mode visual.
+- Tombol operator: `1`-`7` label benar, `h`/`j`/`k`/`l` emosi majemuk,
+  `0` kosongkan, `m` tandai kejadian. `a`/`z`/`t`/`g` dikunci selama
+  mencatat - satu sesi satu konfigurasi.
+
+Analisis:
+```powershell
+python pengujian\analyze_session.py log_pengujian --out hasil_realtime
+```
 
 ## Respons robot: DIHAPUS
 

@@ -13,17 +13,20 @@ Figur ketiga dibaca dari CSV di results/, bukan dari cache probabilitas, jadi
 '--sesi' bisa dipakai untuk merendernya sendiri tanpa inferensi ulang. CSV-nya
 dibuat dengan:
 
-    M=webcam/models/gabungan_ferplus_expw/weights/best.pt
+    M=webcam/models/gabungan_fer2013/weights/best.pt
     L=webcam/models/merged_baseline/weights/best.pt
     D=webcam/datasets/combined
     python results_calculation.py face --visual_model $M --data $D --tag gabungan_all
     python results_calculation.py face --visual_model $L --data $D --tag lama_all
-    # lalu ulangi dengan --prefix fer2013plus_ / expw_ / kdef_ dan --tag yang sesuai
+    # lalu ulangi dengan --prefix fer2013_ / expw_ / kdef_ dan --tag yang sesuai
+
+    figur_sesi_18sep.png sengaja tetap membaca CSV ber-tag fer2013plus: figur
+    itu memotret keadaan 18 September 2026, waktu label FER+ masih dipakai.
 
 Jalankan results_calculation.py dulu supaya cache-nya ada:
 
-    python results_calculation.py face --data webcam/datasets/combined --prefix fer_ \\
-        --visual_model webcam/models/fer2013_baseline-2/weights/best.pt
+    python results_calculation.py face --data webcam/datasets/combined --prefix fer2013_ \\
+        --visual_model webcam/models/merged_baseline/weights/best.pt
     ...dan seterusnya untuk tiap kombinasi
 
 atau biarkan skrip ini yang memanggil inferensinya sendiri (otomatis, lebih lama).
