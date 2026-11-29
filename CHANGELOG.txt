@@ -1739,3 +1739,39 @@ Hasil S9 (4 peserta, 61 percobaan): akurasi 52,5%, respons robot sesuai
 Robot sering diam karena keyakinan gabungan jarang mencapai 0.5 saat
 mikrofon senyap (model suara menebak takut).
 
+
+===============================================================================
+31. PEMILIHAN WAJAH CONDONG KE TENGAH (28 November 2026)
+===============================================================================
+
+Masalah: kotak wajah sering pindah ke latar yang ramai (bukan wajah), karena
+Haar Cascade menandai pola latar sebagai wajah dan program selalu mengambil
+kotak TERBESAR.
+
+BARU  face_select.py - PemilihWajah. Setiap kandidat diberi skor
+      luas_relatif x bobot_tengah x bonus_lanjut:
+        - bobot_tengah = exp(-d^2 / (2 sigma^2)), d = jarak pusat kotak ke
+          pusat frame (0 di tengah, 1 di tepi); sigma bawaan 0.40
+        - kandidat dengan bobot_tengah < 0.10 (pusat dekat tepi/sudut)
+          dibuang, kecuali menyambung wajah sebelumnya
+        - bonus x2 untuk kotak yang IoU >= 0.3 dengan wajah sebelumnya;
+          ingatan dilupakan setelah 15 frame tanpa wajah
+      Kalau semua kandidat dibuang, frame dianggap tanpa wajah (hasil visual
+      terakhir dipakai, sama seperti sebelumnya).
+
+UBAH  fusion_webcam.py
+      - memakai PemilihWajah, bukan detect_largest_face (fungsi lama tetap
+        ada untuk pengujian/lampiran_ab.py)
+      - opsi baru --face_center SIGMA (0 = kotak terbesar seperti dulu) dan
+        --face_neighbors N (minNeighbors Haar, bawaan 5; naikkan ke 6-8 bila
+        latar masih sering terbaca wajah)
+      - kandidat yang tidak dipilih digambar kotak abu-abu tipis di layar
+      - meta log sesi mencatat face_center dan face_neighbors
+
+BARU  robot/tests/test_face_select.py - 10 tes (latar besar di pojok/samping
+      kalah dari wajah tengah, kandidat di tepi dibuang, sigma 0 = perilaku
+      lama, bonus wajah sebelumnya). Semua 45 tes di robot/tests lulus.
+
+CATATAN  Hasil pengujian di Laporan TA II (S1-S9) memakai pemilihan lama
+      (kotak terbesar). Peserta yang duduk jauh di tepi frame kini bisa tidak
+      terdeteksi; pakai --face_center 0 bila perlu perilaku lama.

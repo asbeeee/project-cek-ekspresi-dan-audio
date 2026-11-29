@@ -134,6 +134,7 @@ from ultralytics import YOLO
 from common import EMOTIONS, EMOTIONS_ID, SR, DURATION, N_MFCC, load_audio_cnn
 from mobile_app import MobileAppClient, to_app_payload
 from robot_gesture import RobotGestureClient
+from face_select import PemilihWajah, DEFAULT_SIGMA as FACE_SIGMA
 
 # Pencatat pengujian real-time ada di pengujian/session_logger.py (dipakai juga
 # oleh pengujian/analyze_session.py). Folder itu ditambahkan di BELAKANG
@@ -608,6 +609,7 @@ def get_face_detector():
 
 
 def detect_largest_face(detector, frame, min_size=80):
+    """Perilaku lama: kotak terbesar. Program utama kini memakai face_select.PemilihWajah."""
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5,
                                       minSize=(min_size, min_size))
@@ -778,6 +780,16 @@ def parse_args(argv=None):
                        metavar='PX',
                        help="Ukuran wajah minimum untuk Haar cascade (default: 80). "
                             "Turunkan kalau resolusi kamera robot kecil.")
+    g_src.add_argument('--face_center', '--face-center', dest='face_center', type=float, default=FACE_SIGMA,
+                       metavar='SIGMA',
+                       help="Bias pemilihan wajah ke tengah frame (default: %.2f). Kotak dekat tepi/sudut "
+                            "dibuang dan kotak yang menyambung wajah sebelumnya diutamakan, supaya pola di "
+                            "latar tidak terpilih. 0 = pilih kotak terbesar seperti versi lama. "
+                            "Lihat face_select.py." % FACE_SIGMA)
+    g_src.add_argument('--face_neighbors', '--face-neighbors', dest='face_neighbors', type=int, default=5,
+                       metavar='N',
+                       help="minNeighbors Haar cascade (default: 5). Naikkan ke 6-8 bila latar masih sering "
+                            "terbaca wajah; wajah jauh jadi lebih jarang terdeteksi.")
 
     g_aud = p.add_argument_group("Audio")
     g_aud.add_argument('--no_speech', '--no-speech', dest='no_speech', action='store_true',
@@ -883,6 +895,7 @@ def main(argv=None):
 
     print("[2/%d] Load face detector (Haar Cascade)..." % total)
     face_detector = get_face_detector()
+    pemilih_wajah = PemilihWajah(face_detector, args.min_face, args.face_neighbors, args.face_center)
 
     if args.no_speech:
         print("[audio] --no_speech aktif: mikrofon dan model audio dilewati, alpha dikunci 1.00.")
@@ -928,7 +941,8 @@ def main(argv=None):
             'audio_model': None if args.no_speech else args.audio_model,
             'no_speech': args.no_speech, 'grayscale': GRAYSCALE_INPUT, 'device': DEVICE,
             'mic': None if args.no_speech else getattr(worker, 'device_name', args.mic),
-            'min_face': args.min_face, 'rotate': args.rotate, 'flip': args.flip,
+            'min_face': args.min_face, 'face_center': args.face_center,
+            'face_neighbors': args.face_neighbors, 'rotate': args.rotate, 'flip': args.flip,
             'web_url': args.web_url, 'web_room': args.web_room if args.web_url else None,
             'gesture_url': args.gesture_url,
             'gesture_hold': args.gesture_hold if args.gesture_url else None,
@@ -1051,7 +1065,7 @@ def main(argv=None):
             t_recv = session.now() if session is not None else 0.0
             frame = transform_frame(frame, args.flip, args.rotate, args.width)
 
-            face_box = detect_largest_face(face_detector, frame, args.min_face)
+            face_box = pemilih_wajah(frame)
 
             visual_updated = False
             if face_box is not None:
@@ -1085,6 +1099,7 @@ def main(argv=None):
             if gesture is not None:
                 label_src += "  |  " + gesture.status_text()
 
+            pemilih_wajah.gambar_kandidat_lain(frame, face_box)
             frame = draw_overlay(frame, p_visual, p_audio, p_final,
                                  result, ALPHA, TAU, fps, worker.audio_level, face_box,
                                  speech_on=not args.no_speech,
