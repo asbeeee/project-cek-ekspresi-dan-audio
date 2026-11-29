@@ -8,6 +8,43 @@ Termasuk respons robot AiNex Hiwonder (lambaian tangan pada ekspresi *happy*).
 > Cara menghidupkannya ada di bagian [Respons robot: sisi robot](#respons-robot-sisi-robot).
 
 
+> [!WARNING]
+> **Sudah pernah clone repo ini sebelum 28 November 2026? Hapus lalu clone ulang.**
+>
+> Riwayat git repo ini ditulis ulang pada 28 November 2026 untuk membuang
+> dataset yang lisensinya melarang distribusi ulang. Semua ID commit lama
+> sudah tidak berlaku. Clone lama masih berisi dataset itu, dan kalau di-push
+> dataset itu masuk lagi ke GitHub.
+>
+> 1. Pindahkan dulu pekerjaan yang belum di-commit dari clone lama (salin
+>    filenya saja, **jangan** `git pull`, `git merge`, atau `git push`).
+> 2. Hapus folder clone lama.
+> 3. Clone ulang:
+>    ```bash
+>    git clone https://github.com/asbeeee/project-cek-ekspresi-dan-audio.git
+>    ```
+> 4. Salin kembali file pekerjaanmu ke clone baru, lalu commit seperti biasa.
+>
+> Kalau pernah **fork** repo ini, hapus fork itu juga - fork menyimpan riwayat lama.
+
+## Jangan commit dataset
+
+Semua dataset di proyek ini (FER2013, FER+, ExpW, KDEF, CK+, RAVDESS, CREMA-D,
+SAVEE, TESS) hanya boleh diunduh sendiri dari sumber resminya, **tidak boleh
+ikut di-upload ke GitHub**. Beberapa lisensinya (CK+, KDEF) tegas melarang
+distribusi ulang.
+
+- Taruh dataset hanya di `webcam/datasets/` atau `audio/datasets/`. Dua folder
+  itu sudah ada di `.gitignore`, jadi isinya tidak akan ter-commit.
+- Jangan membuat folder dataset di tempat lain (misalnya `tempCK+/` di root).
+  Folder di luar dua tempat tadi **akan ikut ter-commit** kalau memakai
+  `git add .` atau `git add -A`.
+- Sebelum commit, cek dulu dengan `git status`. Kalau muncul ratusan file
+  `.png`/`.jpg`/`.wav`, berhenti - kemungkinan besar itu dataset.
+- Hasil yang boleh ikut git: model akhir di `webcam/models/` dan
+  `audio/models/`, serta tabel/gambar hasil di `results/`.
+
+
 ## Struktur
 
 ```
@@ -53,6 +90,7 @@ Terlalu besar untuk GitHub. Download manual dan taruh di:
 - `webcam/datasets/fer2013/` - Kaggle FER2013 (yang dipakai sekarang tinggal `fer2013.csv`-nya)
 - `webcam/datasets/FERPlus/` - <https://github.com/microsoft/FERPlus>
 - `webcam/datasets/expw_raw/` - ExpW, <http://mmlab.ie.cuhk.edu.hk/projects/socialrelation/index.html> (isinya `label.lst` + `origin/`)
+- `webcam/datasets/ckplus_raw/CK+48/` - CK+ versi 48x48 (hanya untuk uji, lisensinya melarang distribusi ulang)
 
 SAVEE dan TESS diratakan jadi satu folder `AudioWAV/` seperti dua dataset
 lainnya - label dibaca dari nama berkas, bukan dari nama folder. Untuk TESS itu

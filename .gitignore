@@ -49,3 +49,7 @@ runs/
 
 # Skrip lama yang sudah digantikan, lihat archive/README.txt
 archive/
+
+# CK+ (lisensi melarang distribusi ulang) - salinan lokal ada di webcam/datasets/ckplus_raw/
+tempCK+*/
+ckplus_raw/
