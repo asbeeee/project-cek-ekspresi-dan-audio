@@ -1,0 +1,4 @@
+tau,tau_conf,n,porsi_tunggal,porsi_majemuk,porsi_tidak_yakin,akurasi_top1_semua,akurasi_tunggal,akurasi_top1_pada_majemuk,majemuk_memuat_label_benar,tidak_yakin_berlabel_netral,akurasi_tampilan_longgar
+0.2000,0.3000,9622,0.8785,0.1026,0.0189,0.6356,0.6764,0.3678,0.6545,0.2418,0.6660
+0.2000,0.4000,9622,0.8220,0.0599,0.1182,0.6356,0.6996,0.4115,0.7274,0.2392,0.6469
+0.2000,0.5000,9622,0.7234,0.0170,0.2595,0.6356,0.7380,0.4634,0.8841,0.2447,0.6125

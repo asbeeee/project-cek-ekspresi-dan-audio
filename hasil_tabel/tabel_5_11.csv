@@ -1,0 +1,5 @@
+﻿Sesi,Jarak,Pencahayaan,Wajah Terdeteksi,Akurasi,Target,Status
+S1,"0,5 m",Terang (> 500 lux),"63,8%","32,1%",≥ 85%,Belum tercapai
+S2,"1,0 m",Terang (> 500 lux),"85,0%","31,2%",≥ 85%,Belum tercapai
+S3,"1,5 m",Sedang (200–500 lux),"13,4%","45,0%",≥ 80%,Belum tercapai
+S4,"1,0 m",Redup (< 200 lux),"29,7%","59,3%",≥ 70%,Belum tercapai

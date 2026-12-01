@@ -1,0 +1,28 @@
+{
+  "n": 3933,
+  "ok": 3924,
+  "tolak": 0,
+  "gagal": 9,
+  "rtt_rerata": 10.40744138634047,
+  "rtt_p95": 25.88499999999999,
+  "rtt_maks": 518.0,
+  "putus": 1,
+  "pulih_maks": 0.099,
+  "sumber_pulih": "sejak tombol m",
+  "per_sesi": [
+    {
+      "sesi": "S8",
+      "peserta": "P05",
+      "n": 3933,
+      "ok": 3924,
+      "durasi": 29.936016666666667,
+      "kamera": "laptop"
+    }
+  ],
+  "status": {
+    "detected": 190,
+    "uncertain": 403,
+    "no_face": 3339,
+    "paused": 1
+  }
+}

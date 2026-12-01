@@ -1,0 +1,20 @@
+{
+  "wajah": {
+    "n": 200,
+    "rerata_ms": 6.9709715000044525,
+    "median_ms": 7.118600000467268,
+    "p95_ms": 8.708824998666387,
+    "maks_ms": 12.894299999970826,
+    "keterangan": "YOLOv8n-cls.predict 1 citra keabuan 224x224"
+  },
+  "suara": {
+    "n": 200,
+    "rerata_ms": 6.95567150007264,
+    "median_ms": 6.291499998951622,
+    "p95_ms": 11.622700001498742,
+    "maks_ms": 14.720499999384629,
+    "keterangan": "MFCC + CNN 1 potongan 3 s (cuda)"
+  },
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "diukur": "2026-11-16 15:46"
+}

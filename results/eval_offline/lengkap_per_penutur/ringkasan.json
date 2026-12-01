@@ -1,0 +1,761 @@
+{
+  "tag": "audio per penutur",
+  "berkas": {
+    "visual_val": "results\\eval_offline\\lengkap_per_penutur\\prediksi\\visual_val.csv",
+    "visual_test": "results\\eval_offline\\lengkap_per_penutur\\prediksi\\visual_test.csv",
+    "audio_val": "results\\eval_offline\\lengkap_per_penutur\\prediksi\\audio_val.csv",
+    "audio_test": "results\\eval_offline\\lengkap_per_penutur\\prediksi\\audio_test.csv"
+  },
+  "per_modalitas": {
+    "visual_test": {
+      "acc": 0.6356266888380794,
+      "per_class": [
+        {
+          "kelas": "Marah",
+          "precision": 0.6288557213930348,
+          "recall": 0.587360594795539,
+          "f1": 0.6074002883229217,
+          "support": 1076
+        },
+        {
+          "kelas": "Jijik",
+          "precision": 0.4497816593886463,
+          "recall": 0.2772543741588156,
+          "f1": 0.3430474604496253,
+          "support": 743
+        },
+        {
+          "kelas": "Takut",
+          "precision": 0.64,
+          "recall": 0.4141689373297003,
+          "f1": 0.5028949545078577,
+          "support": 734
+        },
+        {
+          "kelas": "Senang",
+          "precision": 0.8073394495412844,
+          "recall": 0.8236453201970443,
+          "f1": 0.8154108753962448,
+          "support": 2030
+        },
+        {
+          "kelas": "Netral",
+          "precision": 0.526657394529439,
+          "recall": 0.6454545454545455,
+          "f1": 0.5800357416390094,
+          "support": 1760
+        },
+        {
+          "kelas": "Sedih",
+          "precision": 0.5966042154566745,
+          "recall": 0.5766836445953594,
+          "f1": 0.5864748201438849,
+          "support": 1767
+        },
+        {
+          "kelas": "Terkejut",
+          "precision": 0.6561784897025171,
+          "recall": 0.7585978835978836,
+          "f1": 0.7036809815950921,
+          "support": 1512
+        }
+      ],
+      "macro": {
+        "precision": 0.615059561430228,
+        "recall": 0.5833093285898411,
+        "f1": 0.5912778745792336
+      },
+      "weighted": {
+        "precision": 0.6332107827091499,
+        "recall": 0.6356266888380794,
+        "f1": 0.6291816154295738
+      },
+      "n": 9622,
+      "cm": [
+        [
+          632,
+          63,
+          43,
+          28,
+          114,
+          103,
+          93
+        ],
+        [
+          60,
+          206,
+          2,
+          38,
+          242,
+          120,
+          75
+        ],
+        [
+          81,
+          10,
+          304,
+          25,
+          64,
+          110,
+          140
+        ],
+        [
+          13,
+          13,
+          11,
+          1672,
+          169,
+          63,
+          89
+        ],
+        [
+          44,
+          72,
+          20,
+          147,
+          1136,
+          232,
+          109
+        ],
+        [
+          97,
+          72,
+          56,
+          94,
+          334,
+          1019,
+          95
+        ],
+        [
+          78,
+          22,
+          39,
+          67,
+          98,
+          61,
+          1147
+        ]
+      ]
+    },
+    "audio_test": {
+      "acc": 0.47777040477770405,
+      "per_class": [
+        {
+          "kelas": "Marah",
+          "precision": 0.5492537313432836,
+          "recall": 0.757201646090535,
+          "f1": 0.6366782006920415,
+          "support": 243
+        },
+        {
+          "kelas": "Jijik",
+          "precision": 0.3407079646017699,
+          "recall": 0.6337448559670782,
+          "f1": 0.44316546762589926,
+          "support": 243
+        },
+        {
+          "kelas": "Takut",
+          "precision": 0.8275862068965517,
+          "recall": 0.09876543209876543,
+          "f1": 0.17647058823529413,
+          "support": 243
+        },
+        {
+          "kelas": "Senang",
+          "precision": 0.6010362694300518,
+          "recall": 0.4773662551440329,
+          "f1": 0.5321100917431193,
+          "support": 243
+        },
+        {
+          "kelas": "Netral",
+          "precision": 0.4666666666666667,
+          "recall": 0.6857142857142857,
+          "f1": 0.5553719008264463,
+          "support": 245
+        },
+        {
+          "kelas": "Sedih",
+          "precision": 0.6179775280898876,
+          "recall": 0.22633744855967078,
+          "f1": 0.3313253012048193,
+          "support": 243
+        },
+        {
+          "kelas": "Terkejut",
+          "precision": 0.3877551020408163,
+          "recall": 0.40425531914893614,
+          "f1": 0.3958333333333333,
+          "support": 47
+        }
+      ],
+      "macro": {
+        "precision": 0.5415690670098611,
+        "recall": 0.4690550346747578,
+        "f1": 0.4387078405229934
+      },
+      "weighted": {
+        "precision": 0.5614746624532894,
+        "recall": 0.47777040477770405,
+        "f1": 0.4444389165215203
+      },
+      "n": 1507,
+      "cm": [
+        [
+          184,
+          44,
+          0,
+          10,
+          3,
+          0,
+          2
+        ],
+        [
+          36,
+          154,
+          1,
+          9,
+          38,
+          4,
+          1
+        ],
+        [
+          36,
+          68,
+          24,
+          44,
+          37,
+          17,
+          17
+        ],
+        [
+          53,
+          43,
+          1,
+          116,
+          20,
+          2,
+          8
+        ],
+        [
+          13,
+          52,
+          0,
+          3,
+          168,
+          9,
+          0
+        ],
+        [
+          4,
+          85,
+          3,
+          6,
+          88,
+          55,
+          2
+        ],
+        [
+          9,
+          6,
+          0,
+          5,
+          6,
+          2,
+          19
+        ]
+      ]
+    },
+    "visual_val": {
+      "acc": 0.6265473837511703,
+      "per_class": [
+        {
+          "kelas": "Marah",
+          "precision": 0.6083172147001934,
+          "recall": 0.5770642201834862,
+          "f1": 0.5922787193973634,
+          "support": 1090
+        },
+        {
+          "kelas": "Jijik",
+          "precision": 0.4074074074074074,
+          "recall": 0.25142857142857145,
+          "f1": 0.31095406360424027,
+          "support": 700
+        },
+        {
+          "kelas": "Takut",
+          "precision": 0.6048034934497817,
+          "recall": 0.3664021164021164,
+          "f1": 0.45634266886326197,
+          "support": 756
+        },
+        {
+          "kelas": "Senang",
+          "precision": 0.8153697438376027,
+          "recall": 0.8310344827586207,
+          "f1": 0.8231275920956331,
+          "support": 2030
+        },
+        {
+          "kelas": "Netral",
+          "precision": 0.5383177570093458,
+          "recall": 0.6597938144329897,
+          "f1": 0.5928975810602162,
+          "support": 1746
+        },
+        {
+          "kelas": "Sedih",
+          "precision": 0.5740291262135923,
+          "recall": 0.5393386545039909,
+          "f1": 0.5561434450323339,
+          "support": 1754
+        },
+        {
+          "kelas": "Terkejut",
+          "precision": 0.631004366812227,
+          "recall": 0.7521145087833442,
+          "f1": 0.6862570495696052,
+          "support": 1537
+        }
+      ],
+      "macro": {
+        "precision": 0.5970355870614501,
+        "recall": 0.5681680526418742,
+        "f1": 0.5740001599460935
+      },
+      "weighted": {
+        "precision": 0.6217920080260184,
+        "recall": 0.6265473837511703,
+        "f1": 0.6183967109733892
+      },
+      "n": 9613,
+      "cm": [
+        [
+          629,
+          69,
+          43,
+          32,
+          92,
+          115,
+          110
+        ],
+        [
+          61,
+          176,
+          3,
+          43,
+          224,
+          111,
+          82
+        ],
+        [
+          83,
+          15,
+          277,
+          29,
+          67,
+          129,
+          156
+        ],
+        [
+          21,
+          15,
+          7,
+          1687,
+          162,
+          52,
+          86
+        ],
+        [
+          40,
+          69,
+          26,
+          127,
+          1152,
+          224,
+          108
+        ],
+        [
+          114,
+          61,
+          62,
+          98,
+          339,
+          946,
+          134
+        ],
+        [
+          86,
+          27,
+          40,
+          53,
+          104,
+          71,
+          1156
+        ]
+      ]
+    },
+    "audio_val": {
+      "acc": 0.5139257294429708,
+      "per_class": [
+        {
+          "kelas": "Marah",
+          "precision": 0.5567567567567567,
+          "recall": 0.8477366255144033,
+          "f1": 0.6721044045676998,
+          "support": 243
+        },
+        {
+          "kelas": "Jijik",
+          "precision": 0.4265129682997118,
+          "recall": 0.6090534979423868,
+          "f1": 0.5016949152542373,
+          "support": 243
+        },
+        {
+          "kelas": "Takut",
+          "precision": 0.90625,
+          "recall": 0.11934156378600823,
+          "f1": 0.2109090909090909,
+          "support": 243
+        },
+        {
+          "kelas": "Senang",
+          "precision": 0.5027027027027027,
+          "recall": 0.38271604938271603,
+          "f1": 0.43457943925233644,
+          "support": 243
+        },
+        {
+          "kelas": "Netral",
+          "precision": 0.5,
+          "recall": 0.8170731707317073,
+          "f1": 0.6203703703703703,
+          "support": 246
+        },
+        {
+          "kelas": "Sedih",
+          "precision": 0.5202702702702703,
+          "recall": 0.3168724279835391,
+          "f1": 0.3938618925831202,
+          "support": 243
+        },
+        {
+          "kelas": "Terkejut",
+          "precision": 0.875,
+          "recall": 0.44680851063829785,
+          "f1": 0.5915492957746479,
+          "support": 47
+        }
+      ],
+      "macro": {
+        "precision": 0.6124989568613488,
+        "recall": 0.5056574065684369,
+        "f1": 0.489295629815929
+      },
+      "weighted": {
+        "precision": 0.5781569798548768,
+        "recall": 0.5139257294429708,
+        "f1": 0.47626612430780857
+      },
+      "n": 1508,
+      "cm": [
+        [
+          206,
+          19,
+          1,
+          11,
+          6,
+          0,
+          0
+        ],
+        [
+          30,
+          148,
+          0,
+          15,
+          44,
+          6,
+          0
+        ],
+        [
+          40,
+          42,
+          29,
+          47,
+          29,
+          54,
+          2
+        ],
+        [
+          55,
+          37,
+          1,
+          93,
+          54,
+          3,
+          0
+        ],
+        [
+          13,
+          17,
+          0,
+          7,
+          201,
+          8,
+          0
+        ],
+        [
+          12,
+          78,
+          1,
+          8,
+          66,
+          77,
+          1
+        ],
+        [
+          14,
+          6,
+          0,
+          4,
+          2,
+          0,
+          21
+        ]
+      ]
+    }
+  },
+  "fusi": {
+    "alpha_validasi": 0.55,
+    "seeds": 5,
+    "uji": {
+      "Visual saja": {
+        "alpha": 1.0,
+        "akurasi": 0.6356266888380794,
+        "sd": 0.0,
+        "f1_makro": 0.5912778745792336
+      },
+      "Audio saja": {
+        "alpha": 0.0,
+        "akurasi": 0.47204323425483263,
+        "sd": 0.0004157139887757316,
+        "f1_makro": 0.4331440052473405
+      },
+      "Purwarupa (α tetap)": {
+        "alpha": 0.5,
+        "akurasi": 0.6959675743088755,
+        "sd": 0.00138751355379578,
+        "f1_makro": 0.6581797480808487
+      },
+      "Penggabungan, α dipilih pada validasi": {
+        "alpha": 0.55,
+        "akurasi": 0.7088131365620454,
+        "sd": 0.0016980784257327193,
+        "f1_makro": 0.6724063546794294
+      }
+    },
+    "alpha_terbaik_di_uji": 0.55,
+    "akurasi_terbaik_di_uji": 0.7088131365620454,
+    "pasangan_uji": {
+      "n_pasangan": 9622,
+      "n_audio_unik": 1507,
+      "faktor_ulang": 6.384870603848706
+    }
+  },
+  "keputusan": {
+    "sumber": "penggabungan α = 0,55",
+    "tau_conf": 0.4,
+    "aturan_netral": true,
+    "sapuan_tau": [
+      {
+        "tau": 0.1,
+        "tau_conf": 0.4,
+        "n": 9622,
+        "porsi_tunggal": 0.7754313032633549,
+        "porsi_majemuk": 0.04398254001247141,
+        "porsi_tidak_yakin": 0.18058615672417377,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.8001951666399323,
+        "akurasi_top1_pada_majemuk": 0.513386332928692,
+        "majemuk_memuat_label_benar": 0.8110215630635409,
+        "tidak_yakin_berlabel_netral": 0.16320694026711802,
+        "akurasi_tampilan_longgar": 0.6856370816877988
+      },
+      {
+        "tau": 0.15,
+        "tau_conf": 0.4,
+        "n": 9622,
+        "porsi_tunggal": 0.7370401163999168,
+        "porsi_majemuk": 0.08237372687590938,
+        "porsi_tidak_yakin": 0.18058615672417377,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.8084337857389021,
+        "akurasi_top1_pada_majemuk": 0.5735438051983852,
+        "majemuk_memuat_label_benar": 0.8232802351721681,
+        "tidak_yakin_berlabel_netral": 0.16320694026711802,
+        "akurasi_tampilan_longgar": 0.6931407191852006
+      },
+      {
+        "tau": 0.2,
+        "tau_conf": 0.4,
+        "n": 9622,
+        "porsi_tunggal": 0.6981708584493868,
+        "porsi_majemuk": 0.1212429848264394,
+        "porsi_tidak_yakin": 0.18058615672417377,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.8159583706902387,
+        "akurasi_top1_pada_majemuk": 0.6053773638704141,
+        "majemuk_memuat_label_benar": 0.8235413465434929,
+        "tidak_yakin_berlabel_netral": 0.16320694026711802,
+        "akurasi_tampilan_longgar": 0.6990022864269383
+      },
+      {
+        "tau": 0.25,
+        "tau_conf": 0.4,
+        "n": 9622,
+        "porsi_tunggal": 0.655788817293702,
+        "porsi_majemuk": 0.16362502598212428,
+        "porsi_tidak_yakin": 0.18058615672417377,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.8214329186077987,
+        "akurasi_top1_pada_majemuk": 0.6379734965356292,
+        "majemuk_memuat_label_benar": 0.8283753642324069,
+        "tidak_yakin_berlabel_netral": 0.16320694026711802,
+        "akurasi_tampilan_longgar": 0.703699854500104
+      },
+      {
+        "tau": 0.3,
+        "tau_conf": 0.4,
+        "n": 9622,
+        "porsi_tunggal": 0.6161920598628143,
+        "porsi_majemuk": 0.20322178341301184,
+        "porsi_tidak_yakin": 0.18058615672417377,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.8237858290019447,
+        "akurasi_top1_pada_majemuk": 0.6665544962143477,
+        "majemuk_memuat_label_benar": 0.8365501101816184,
+        "tidak_yakin_berlabel_netral": 0.16320694026711802,
+        "akurasi_tampilan_longgar": 0.707087923508626
+      }
+    ],
+    "sapuan_tau_conf": [
+      {
+        "tau": 0.2,
+        "tau_conf": 0.3,
+        "n": 9622,
+        "porsi_tunggal": 0.7697983787154438,
+        "porsi_majemuk": 0.1977967158594887,
+        "porsi_tidak_yakin": 0.032404905425067555,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.7745154044869321,
+        "akurasi_top1_pada_majemuk": 0.5232555011811869,
+        "majemuk_memuat_label_benar": 0.7607516778882346,
+        "tidak_yakin_berlabel_netral": 0.13786541760839693,
+        "akurasi_tampilan_longgar": 0.7511536063188526
+      },
+      {
+        "tau": 0.2,
+        "tau_conf": 0.4,
+        "n": 9622,
+        "porsi_tunggal": 0.6981708584493868,
+        "porsi_majemuk": 0.1212429848264394,
+        "porsi_tidak_yakin": 0.18058615672417377,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.8159583706902387,
+        "akurasi_top1_pada_majemuk": 0.6053773638704141,
+        "majemuk_memuat_label_benar": 0.8235413465434929,
+        "tidak_yakin_berlabel_netral": 0.16320694026711802,
+        "akurasi_tampilan_longgar": 0.6990022864269383
+      },
+      {
+        "tau": 0.2,
+        "tau_conf": 0.5,
+        "n": 9622,
+        "porsi_tunggal": 0.5468301808355852,
+        "porsi_majemuk": 0.03822490126792767,
+        "porsi_tidak_yakin": 0.4149449178964872,
+        "akurasi_top1_semua": 0.7088131365620454,
+        "akurasi_tunggal": 0.8880179155468106,
+        "akurasi_top1_pada_majemuk": 0.816686466125924,
+        "majemuk_memuat_label_benar": 0.9297768808180782,
+        "tidak_yakin_berlabel_netral": 0.16921214056290568,
+        "akurasi_tampilan_longgar": 0.591353149033465
+      }
+    ],
+    "pasangan_teratas": [
+      {
+        "pasangan": "Jijik-Sedih",
+        "jumlah": 196,
+        "porsi_dari_majemuk": 0.16984402079722705,
+        "memuat_label_benar": 0.8673469387755102,
+        "label_sebenarnya": "Sedih 143, Jijik 27, Netral 10, Takut 9, Marah 3, Terkejut 3, Senang 1"
+      },
+      {
+        "pasangan": "Marah-Terkejut",
+        "jumlah": 154,
+        "porsi_dari_majemuk": 0.13344887348353554,
+        "memuat_label_benar": 0.8896103896103896,
+        "label_sebenarnya": "Terkejut 108, Marah 29, Takut 11, Jijik 3, Senang 3"
+      },
+      {
+        "pasangan": "Jijik-Terkejut",
+        "jumlah": 142,
+        "porsi_dari_majemuk": 0.12305025996533796,
+        "memuat_label_benar": 0.7676056338028169,
+        "label_sebenarnya": "Terkejut 84, Jijik 25, Takut 14, Sedih 10, Netral 5, Marah 3, Senang 1"
+      },
+      {
+        "pasangan": "Marah-Senang",
+        "jumlah": 131,
+        "porsi_dari_majemuk": 0.11351819757365685,
+        "memuat_label_benar": 0.8244274809160306,
+        "label_sebenarnya": "Senang 88, Marah 20, Takut 11, Terkejut 8, Jijik 3, Sedih 1"
+      },
+      {
+        "pasangan": "Marah-Jijik",
+        "jumlah": 122,
+        "porsi_dari_majemuk": 0.10571923743500866,
+        "memuat_label_benar": 0.6967213114754098,
+        "label_sebenarnya": "Marah 57, Jijik 28, Takut 14, Sedih 12, Terkejut 9, Senang 1, Netral 1"
+      },
+      {
+        "pasangan": "Jijik-Senang",
+        "jumlah": 81,
+        "porsi_dari_majemuk": 0.07019064124783363,
+        "memuat_label_benar": 0.7777777777777778,
+        "label_sebenarnya": "Senang 50, Jijik 13, Sedih 10, Netral 5, Takut 2, Terkejut 1"
+      },
+      {
+        "pasangan": "Senang-Terkejut",
+        "jumlah": 76,
+        "porsi_dari_majemuk": 0.0658578856152513,
+        "memuat_label_benar": 0.8421052631578947,
+        "label_sebenarnya": "Senang 34, Terkejut 30, Takut 12"
+      },
+      {
+        "pasangan": "Marah-Sedih",
+        "jumlah": 53,
+        "porsi_dari_majemuk": 0.04592720970537262,
+        "memuat_label_benar": 0.6415094339622641,
+        "label_sebenarnya": "Marah 27, Jijik 7, Sedih 7, Takut 4, Senang 4, Terkejut 3, Netral 1"
+      },
+      {
+        "pasangan": "Jijik-Takut",
+        "jumlah": 45,
+        "porsi_dari_majemuk": 0.0389948006932409,
+        "memuat_label_benar": 0.6888888888888889,
+        "label_sebenarnya": "Takut 30, Marah 6, Sedih 3, Terkejut 3, Netral 2, Jijik 1"
+      },
+      {
+        "pasangan": "Marah-Takut",
+        "jumlah": 38,
+        "porsi_dari_majemuk": 0.03292894280762565,
+        "memuat_label_benar": 0.9473684210526315,
+        "label_sebenarnya": "Takut 23, Marah 13, Terkejut 2"
+      }
+    ]
+  }
+}
