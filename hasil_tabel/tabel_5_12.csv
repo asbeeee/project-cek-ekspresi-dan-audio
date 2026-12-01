@@ -1,0 +1,3 @@
+﻿Sesi,Kebisingan,SNR Terukur,Akurasi Audio,Akurasi Penggabungan,Target,Status
+S2,Rendah (SNR > 20 dB),"10,0 dB","18,4%","31,2%",≥ 80%,Belum tercapai
+S5,Sedang (SNR 10–20 dB),"30,0 dB","21,1%","38,5%",≥ 70%,Belum tercapai

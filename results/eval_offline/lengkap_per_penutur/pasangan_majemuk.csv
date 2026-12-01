@@ -1,0 +1,11 @@
+pasangan,jumlah,porsi_dari_majemuk,memuat_label_benar,label_sebenarnya
+Jijik-Sedih,196,0.1698,0.8673,"Sedih 143, Jijik 27, Netral 10, Takut 9, Marah 3, Terkejut 3, Senang 1"
+Marah-Terkejut,154,0.1334,0.8896,"Terkejut 108, Marah 29, Takut 11, Jijik 3, Senang 3"
+Jijik-Terkejut,142,0.1231,0.7676,"Terkejut 84, Jijik 25, Takut 14, Sedih 10, Netral 5, Marah 3, Senang 1"
+Marah-Senang,131,0.1135,0.8244,"Senang 88, Marah 20, Takut 11, Terkejut 8, Jijik 3, Sedih 1"
+Marah-Jijik,122,0.1057,0.6967,"Marah 57, Jijik 28, Takut 14, Sedih 12, Terkejut 9, Senang 1, Netral 1"
+Jijik-Senang,81,0.0702,0.7778,"Senang 50, Jijik 13, Sedih 10, Netral 5, Takut 2, Terkejut 1"
+Senang-Terkejut,76,0.0659,0.8421,"Senang 34, Terkejut 30, Takut 12"
+Marah-Sedih,53,0.0459,0.6415,"Marah 27, Jijik 7, Sedih 7, Takut 4, Senang 4, Terkejut 3, Netral 1"
+Jijik-Takut,45,0.0390,0.6889,"Takut 30, Marah 6, Sedih 3, Terkejut 3, Netral 2, Jijik 1"
+Marah-Takut,38,0.0329,0.9474,"Takut 23, Marah 13, Terkejut 2"

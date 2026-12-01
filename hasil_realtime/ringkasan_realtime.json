@@ -1,0 +1,71 @@
+{
+  "keseluruhan": {
+    "frame": 365,
+    "durasi_s": 30.921999999999997,
+    "durasi_terpanjang_menit": 0.5153666666666666,
+    "fps_efektif": 11.803893667938686,
+    "fps_tercatat_rerata": 12.931123287671232,
+    "latensi_rerata_ms": 73.97060273972602,
+    "latensi_median_ms": 76.84,
+    "latensi_p95_ms": 92.10400000000001,
+    "latensi_maks_ms": 805.08,
+    "porsi_latensi_maks_300ms": 0.9972602739726028,
+    "porsi_wajah_terdeteksi": 0.8,
+    "jeda_maks_s": 0.815,
+    "jeda_lebih_1s": 0,
+    "kejadian_putus": 0,
+    "kejadian_tanda": 0,
+    "frame_tidak_terhubung": 0,
+    "frame_berlabel": 188,
+    "frame_tunggal_diperagakan": 0,
+    "akurasi_fusi_top1": NaN,
+    "akurasi_visual_top1": NaN,
+    "akurasi_audio_top1": NaN,
+    "akurasi_tampil": NaN,
+    "akurasi_tampil_longgar": NaN,
+    "porsi_tunggal": NaN,
+    "porsi_majemuk": NaN,
+    "porsi_tidak_yakin": NaN,
+    "akurasi_keputusan_tunggal": NaN,
+    "percobaan": 0,
+    "percobaan_benar": 0,
+    "percobaan_benar_tampil": 0,
+    "frame_majemuk_diperagakan": 188,
+    "kelas_majemuk": [
+      "fear+surprise",
+      "happy+surprise"
+    ],
+    "per_majemuk": [
+      {
+        "kelas": "fear+surprise",
+        "percobaan": 1,
+        "frame": 178,
+        "tepat": 0.07865168539325842,
+        "salah_satu_benar": 0.7078651685393258,
+        "f1": 0.14583333333333334
+      },
+      {
+        "kelas": "happy+surprise",
+        "percobaan": 1,
+        "frame": 10,
+        "tepat": 0.0,
+        "salah_satu_benar": 0.0,
+        "f1": 0.0
+      }
+    ],
+    "majemuk_tepat": 0.03932584269662921,
+    "majemuk_salah_satu_benar": 0.3539325842696629,
+    "f1_makro_majemuk": 0.07291666666666667
+  },
+  "kriteria": [
+    {
+      "aspek": "Jarak dan pencahayaan: terang, 0,5 m",
+      "target": 0.85,
+      "hasil": NaN,
+      "percobaan": 0,
+      "percobaan_benar": 0,
+      "sesi": "S1",
+      "status": "belum ada data"
+    }
+  ]
+}

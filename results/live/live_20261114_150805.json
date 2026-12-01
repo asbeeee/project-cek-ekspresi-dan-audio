@@ -1,0 +1,17 @@
+{
+  "sumber": "http://192.168.50.10:8080/stream?topic=/camera/image_raw&type=ros_compressed",
+  "visual_model": "E:\\Kulyeah\\Tugas Akhir\\webcam\\models\\gabungan_fer2013\\weights\\best.pt",
+  "audio_model": "E:\\Kulyeah\\Tugas Akhir\\audio\\models\\best_audio_cnn.pt",
+  "no_speech": false,
+  "alpha_awal": 0.5,
+  "tau_awal": 0.2,
+  "tau_conf": 0.4,
+  "grayscale": true,
+  "device": "cuda",
+  "min_face": 80,
+  "rotate": 0,
+  "flip": false,
+  "web_url": "http://localhost:3001",
+  "web_room": "demo-ta",
+  "mulai": "2026-11-14T15:08:05"
+}
